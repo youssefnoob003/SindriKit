@@ -5,10 +5,12 @@
 #include <sindri/internal/windows/constants.h>
 #include <sindri/internal/windows/types.h>
 
-#define SND_IMAGE_DOS_SIGNATURE     0x5A4D
-#define SND_IMAGE_NT_SIGNATURE      0x00004550
-#define SND_IMAGE_SIZEOF_SHORT_NAME 8
-#define SND_IMAGE_SIZEOF_SYMBOL     18
+#define SND_IMAGE_DOS_SIGNATURE      0x5A4D
+#define SND_IMAGE_NT_SIGNATURE       0x00004550
+#define SND_IMAGE_SIZEOF_SHORT_NAME  8
+#define SND_IMAGE_SIZEOF_SYMBOL      18
+#define SND_IMAGE_FILE_MACHINE_I386  0x014c
+#define SND_IMAGE_FILE_MACHINE_AMD64 0x8664
 
 #pragma pack(push, 1)
 typedef struct _SND_IMAGE_DOS_HEADER {

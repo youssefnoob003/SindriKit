@@ -40,8 +40,10 @@ snd_syscall_spoofed_invoke_asm PROC FRAME
     jz InvalidArgs
 
     mov r12d, dword ptr [rcx+112]      ; spoof_frame_size (DWORD)
-    test r12, r12
-    jz InvalidArgs
+    cmp r12d, 96
+    jb InvalidArgs
+    cmp r12d, 496
+    ja InvalidArgs
 
     ; Build the Top-of-Stack Exposure JMP-Trampoline strictly within our local frame
     ; The syscall gadget expects to return to what is at [rsp].
@@ -51,7 +53,7 @@ snd_syscall_spoofed_invoke_asm PROC FRAME
     mov [rsp+8], rax
 
     mov rax, [rbp+16]
-    mov [rsp + r12 + 8], rax
+    mov [rsp + r12], rax
 
     mov rax, [rcx+40]       ; arg5
     mov [rsp+40], rax

@@ -14,8 +14,8 @@
  *
  * ARCHITECTURAL WARNING:
  * Do not call these functions explicitly in SindriKit source code. Always use
- * the position-independent `snd_*` primitives defined in `macros.h` for manual
- * operations.
+ * the position-independent `snd_*` primitives defined in `memory.h` and
+ * `string.h` for manual operations.
  */
 
 #include <sindri/internal/windows/types.h>
@@ -26,8 +26,12 @@
  * definitions as the absolute global symbols and prevents it from recursively
  * optimizing our byte-loops back into standard CRT calls.
  */
+#ifdef _MSC_VER
+int memcmp(const void *lhs, const void *rhs, size_t count);
 #pragma function(memcpy)
 #pragma function(memset)
+#pragma function(memcmp)
+#endif
 
 /**
  * @brief Global compiler-override for implicit memcpy generation.
@@ -76,4 +80,51 @@ void *memset(void *dest, int c, size_t count) {
     }
 
     return dest;
+}
+
+/**
+ * @brief Global compiler-override for overlapping region copies (memmove).
+ */
+void *memmove(void *dest, const void *src, size_t count) {
+    if (!dest || !src || count == 0 || dest == src) {
+        return dest;
+    }
+
+    volatile BYTE       *d = (volatile BYTE *)dest;
+    const volatile BYTE *s = (const volatile BYTE *)src;
+
+    if ((uintptr_t)d < (uintptr_t)s) {
+        for (size_t i = 0; i < count; i++) {
+            d[i] = s[i];
+        }
+    } else {
+        for (size_t i = count; i > 0; i--) {
+            d[i - 1] = s[i - 1];
+        }
+    }
+
+    return dest;
+}
+
+/**
+ * @brief Global compiler-override for implicit memcmp generation.
+ */
+int memcmp(const void *lhs, const void *rhs, size_t count) {
+    if (count == 0 || lhs == rhs) {
+        return 0;
+    }
+    if (!lhs || !rhs) {
+        return (lhs == NULL) ? -1 : 1;
+    }
+
+    const volatile BYTE *a = (const volatile BYTE *)lhs;
+    const volatile BYTE *b = (const volatile BYTE *)rhs;
+
+    for (size_t i = 0; i < count; i++) {
+        if (a[i] != b[i]) {
+            return (a[i] < b[i]) ? -1 : 1;
+        }
+    }
+
+    return 0;
 }

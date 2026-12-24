@@ -17,7 +17,7 @@ from typing import Optional
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from runner_core import (BuildTree, Colors, TestCase, filter_cases, preflight, run_case,  # noqa: E402
-                         summarize)
+                         summarize, vt100_enable)
 
 # ── Path Configuration ──────────────────────────────────────────────────────
 
@@ -35,7 +35,7 @@ ARCHES = ("x64", "x86")
 TREES = (BuildTree("x64", BIN64_DIR, TEST64_DIR), BuildTree("x86", BIN32_DIR, TEST32_DIR))
 
 BACKENDS = (
-    ("win", "Win32", ()),
+    ("win", "Win32", ("--win",)),
     ("nt", "Native API", ("--nt",)),
     ("sys-direct-scan", "Syscalls (direct, scan)", ("--sys", "--invoke-direct", "--resolve-scan")),
     ("sys-indirect-scan", "Syscalls (indirect, scan)", ("--sys", "--invoke-indirect", "--resolve-scan")),
@@ -87,6 +87,7 @@ SPECS = [
 
 
 def main():
+    vt100_enable()
     parser = argparse.ArgumentParser(description="SindriKit COFF Integration Test Runner")
     parser.add_argument("--arch", action="append", choices=list(ARCHES),
                         help="Only run the given architecture (repeatable).")

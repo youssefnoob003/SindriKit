@@ -40,7 +40,9 @@ snd_status_t snd_coff_parse(const snd_buffer_t *buf, snd_coff_parser_t *parser) 
     DWORD symbol_table_off = parser->file_header->PointerToSymbolTable;
     parser->symbol_count   = parser->file_header->NumberOfSymbols;
 
-    if (symbol_table_off != 0 && parser->symbol_count > 0) {
+    if (symbol_table_off == 0) {
+        parser->symbol_count = 0;
+    } else if (parser->symbol_count > 0) {
         if (SND_MUL_OVERFLOWS_SIZET(parser->symbol_count, sizeof(SND_IMAGE_SYMBOL))) {
             return SND_ERR(SND_STATUS_SYMBOL_TABLE_OVERFLOW);
         }

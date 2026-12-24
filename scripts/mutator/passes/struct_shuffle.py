@@ -29,14 +29,14 @@ def shuffle_struct_block(lines):
             blocks.append(current_block)
             current_block = []
 
-    if current_block:
-        blocks.append(current_block)
+    trailing_lines = current_block
 
     random.shuffle(blocks)
 
     shuffled_lines = []
     for block in blocks:
         shuffled_lines.extend(block)
+    shuffled_lines.extend(trailing_lines)
 
     return shuffled_lines
 
@@ -101,8 +101,9 @@ def run(build_dir):
     if not os.path.exists(include_dir):
         return
 
-    for root, _, files in os.walk(include_dir):
-        for file in files:
+    for root, dirs, files in os.walk(include_dir):
+        dirs.sort()
+        for file in sorted(files):
             if file.endswith(".h"):
                 filepath = os.path.join(root, file)
                 with open(filepath, 'r') as f:

@@ -1,8 +1,6 @@
 #include <sindri/common/debug.h>
 #include <sindri/common/macros.h>
 #include <sindri/common/memory.h>
-#include <sindri/internal/nt/base.h>
-#include <sindri/internal/nt/process.h>
 #include <sindri/internal/windows/constants.h>
 #include <sindri/internal/windows/pe.h>
 #include <sindri/loaders/pe/engine.h>
@@ -177,17 +175,17 @@ snd_status_t snd_ldr_pe_apply_relocations(snd_ldr_pe_ctx_t *ctx) {
         return SND_OK;
     }
 
+    BOOL relocs_stripped =
+        (SND_PE_GET_NT_FIELD(parser, FileHeader.Characteristics) & SND_IMAGE_FILE_RELOCS_STRIPPED) != 0;
+    if (relocs_stripped) {
+        return SND_ERR(SND_STATUS_RELOCATION_DIRECTORY_STRIPPED);
+    }
+
     SND_IMAGE_DATA_DIRECTORY reloc_dir = {0};
     SND_TRY(snd_pe_get_directory(parser, SND_IMAGE_DIRECTORY_ENTRY_BASERELOC, &reloc_dir));
 
     if (reloc_dir.VirtualAddress == 0 || reloc_dir.Size == 0) {
         return SND_ERR(SND_STATUS_RELOCATION_DIRECTORY_MISSING);
-    }
-
-    BOOL relocs_stripped =
-        (SND_PE_GET_NT_FIELD(parser, FileHeader.Characteristics) & SND_IMAGE_FILE_RELOCS_STRIPPED) != 0;
-    if (relocs_stripped) {
-        return SND_ERR(SND_STATUS_RELOCATION_DIRECTORY_STRIPPED);
     }
 
     SIZE_T cursor = 0;
@@ -222,7 +220,8 @@ snd_status_t snd_ldr_pe_apply_relocations(snd_ldr_pe_ctx_t *ctx) {
                 *(WORD *)entry.patch_ptr += SND_LOW_WORD(delta_offset);
                 break;
             default:
-                return SND_ERR_CTX(SND_STATUS_RELOCATION_TYPE_INVALID, "Unsupported relocation type: %u", entry.type);
+                return SND_ERR_CTX(SND_STATUS_PE_RELOCATION_TYPE_UNSUPPORTED, "Unsupported relocation type: %u",
+                                   entry.type);
             }
         }
     }
@@ -412,7 +411,7 @@ void snd_ldr_pe_execute_tls_callbacks(snd_ldr_pe_ctx_t *ctx, DWORD reason) {
 }
 
 snd_status_t snd_ldr_pe_get_proc_address(const snd_ldr_pe_ctx_t *ctx, const char *func_name, FARPROC *func_addr_out) {
-    SND_CHECK_NULL(ctx, func_name, func_addr_out);
+    SND_CHECK_NULL(ctx, ctx->mod_api, func_name, func_addr_out);
 
     if (ctx->stage < SND_STAGE_READY_FOR_EXECUTION) {
         return SND_ERR_CTX(

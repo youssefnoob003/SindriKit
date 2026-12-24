@@ -11,8 +11,6 @@ const char *snd_ldr_pe_status_to_string(int code) {
         return "PE section size or virtual layout parameter is invalid";
     case SND_STATUS_RELOCATION_DIRECTORY_MISSING:
         return "PE relocation directory is missing";
-    case SND_STATUS_RELOCATION_TYPE_INVALID:
-        return "Invalid or unsupported PE relocation type";
     case SND_STATUS_RELOCATION_DIRECTORY_STRIPPED:
         return "PE base relocation directory is missing or stripped";
     case SND_STATUS_IMAGE_SIZE_NULL:

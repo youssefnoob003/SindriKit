@@ -1,21 +1,29 @@
 #include <sindri/common/memory.h>
 #include <sindri/injection/hijack/engine.h>
+#include <sindri/internal/windows/context.h>
 #include <sindri/parsers/env/ntdll.h>
 #include <sindri/primitives/status.h>
 #include <sindri_hashes.h>
 
+#define SND_INJ_X64_SHADOW_SPACE 32
+#define SND_INJ_X64_MIN_LIVE_SP  48
+
 #if defined(_WIN64)
 
-/* x64: the payload observes the state left by a CALL — RSP is 16-byte aligned
- * with the return address in the word below it (RSP % 16 == 8 at entry). Only
- * that return slot is written; arguments travel in RCX/RDX. */
+/* x64: the payload observes the state left by a CALL — 32-byte home/shadow
+ * space below the aligned caller boundary, with RSP 16-byte aligned before the
+ * return slot so RSP % 16 == 8 at entry. Arguments travel in RCX/RDX. */
 static snd_status_t snd_hijack_prepare_frame_x64(const SND_THREAD_REGISTERS *live, PVOID entry, PVOID return_thunk,
                                                  ULONG_PTR arg1, ULONG_PTR arg2, snd_inj_entry_frame_t *out) {
+    if (live->sp < SND_INJ_X64_MIN_LIVE_SP) {
+        return SND_ERR(SND_STATUS_INVALID_PARAMETERS_COMBINATION);
+    }
+
     out->registers.ip     = (ULONG_PTR)entry;
-    out->registers.sp     = SND_ALIGN_DOWN(live->sp, SND_INJ_X64_STACK_ALIGNMENT) - sizeof(PVOID);
+    out->registers.sp     = SND_ALIGN_DOWN(live->sp - SND_INJ_X64_SHADOW_SPACE, SND_INJ_X64_STACK_ALIGNMENT) - sizeof(PVOID);
     out->registers.cx     = arg1;
     out->registers.dx     = arg2;
-    out->registers.rflags = live->rflags | SND_EFLAGS_IF | SND_EFLAGS_RESERVED1;
+    out->registers.rflags = (live->rflags & ~(SND_EFLAGS_TF | SND_EFLAGS_DF)) | SND_EFLAGS_IF | SND_EFLAGS_RESERVED1;
     out->stack[0]         = (ULONG_PTR)return_thunk;
     out->stack_size       = return_thunk ? sizeof(PVOID) : 0;
     return SND_OK;
@@ -45,7 +53,7 @@ static snd_status_t snd_hijack_prepare_frame_x86(const SND_THREAD_REGISTERS *liv
     out->registers.ip     = (ULONG_PTR)entry;
     out->registers.cx     = 0;
     out->registers.dx     = 0;
-    out->registers.rflags = live->rflags | SND_EFLAGS_IF | SND_EFLAGS_RESERVED1;
+    out->registers.rflags = (live->rflags & ~(SND_EFLAGS_TF | SND_EFLAGS_DF)) | SND_EFLAGS_IF | SND_EFLAGS_RESERVED1;
     return SND_OK;
 }
 

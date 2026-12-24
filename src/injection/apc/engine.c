@@ -1,5 +1,4 @@
 #include <sindri/injection/apc/engine.h>
-#include <sindri/primitives/status.h>
 
 snd_status_t snd_inj_apc_execute(snd_inj_ctx_t *ctx) {
     SND_CHECK_NULL(ctx, ctx->thread_api, ctx->thread_api->queue_apc, ctx->thread_api->resume_thread);

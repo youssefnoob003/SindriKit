@@ -123,19 +123,20 @@ Use a **clean build directory** when switching between CRT-less and test builds.
 
 ## Pre-build generation
 
-At configure time, CMake runs two Python scripts (requiring a local Python 3 interpreter):
+At configure time, CMake runs the hash generator script (requiring a local Python 3 interpreter):
 
-1. **Hash generation**:
+1. **Hash generation** (configure time):
 ```text
 python scripts/generate_hashes.py config/hashes.ini <build>/generated/sindri_hashes.h <ALGO> <RANDOMIZE>
 ```
 Output: `${CMAKE_BINARY_DIR}/generated/sindri_hashes.h`, on the include path via `target_include_directories`. See [generate_hashes.md](../scripts/generate_hashes.md) and [hashes manifest](../config/hashes_manifest.md).
 
-2. **Status code generation**:
+2. **Status code generation** (manual update, checked in CI):
 ```text
 python scripts/generate_status_codes.py
+python scripts/generate_status_codes.py --check
 ```
-Output: `docs/status_codes.md`, parsing all `SND_STATUS_*` codes directly from C headers into Markdown.
+Output: `docs/status_codes.md`, parsing all `SND_STATUS_*` codes directly from C headers into Markdown. CMake does not mutate the source tree at configure time; CI runs `--check` to verify freshness.
 
 ---
 

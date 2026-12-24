@@ -1,5 +1,7 @@
+import argparse
 import os
 import re
+import sys
 
 INCLUDE_DIR = 'include/sindri'
 FACILITY_FILE = os.path.join(INCLUDE_DIR, 'status', 'facility.h')
@@ -99,19 +101,49 @@ def generate_status_codes(facilities):
     status_codes.sort(key=lambda x: int(x[0], 16))
     return status_codes
 
+def render_markdown(status_codes):
+    lines = [
+        "# SindriKit Status Codes",
+        "",
+        "> [!NOTE]",
+        "> This file is **automatically generated** by `scripts/generate_status_codes.py`",
+        "> and verified in CI with `python scripts/generate_status_codes.py --check`.",
+        "> Do not edit it manually.",
+        "",
+        "| Hex Code | Decimal | Status Name | Facility |",
+        "|----------|---------|-------------|----------|",
+    ]
+    for hex_val, dec_val, name, fac in status_codes:
+        lines.append(f"| `{hex_val}` | `{dec_val}` | `{name}` | `{fac}` |")
+    return "\n".join(lines) + "\n"
+
+
 def main():
+    parser = argparse.ArgumentParser(description="Generate docs/status_codes.md from headers")
+    parser.add_argument("--check", action="store_true",
+                        help="Verify docs/status_codes.md is up to date without writing")
+    args = parser.parse_args()
+
     facilities = parse_facilities()
     status_codes = generate_status_codes(facilities)
+    new_content = render_markdown(status_codes)
 
-    with open(OUTPUT_FILE, 'w') as f:
-        f.write("# SindriKit Status Codes\n\n")
-        f.write("> [!NOTE]\n")
-        f.write("> This file is **automatically generated** at CMake configuration time by\n")
-        f.write("> `scripts/generate_status_codes.py`. Do not edit it manually.\n\n")
-        f.write("| Hex Code | Decimal | Status Name | Facility |\n")
-        f.write("|----------|---------|-------------|----------|\n")
-        for hex_val, dec_val, name, fac in status_codes:
-            f.write(f"| `{hex_val}` | `{dec_val}` | `{name}` | `{fac}` |\n")
+    existing = None
+    if os.path.exists(OUTPUT_FILE):
+        with open(OUTPUT_FILE, 'r', encoding='utf-8') as f:
+            existing = f.read()
+
+    if args.check:
+        if existing != new_content:
+            print(f"{OUTPUT_FILE} is out of date. Run: python scripts/generate_status_codes.py", file=sys.stderr)
+            sys.exit(1)
+        return
+
+    if existing == new_content:
+        return
+
+    with open(OUTPUT_FILE, 'w', encoding='utf-8') as f:
+        f.write(new_content)
 
 if __name__ == '__main__':
     main()

@@ -8,7 +8,7 @@
 
 SND_BEGIN_EXTERN_C
 
-#define SND_MAX_SYSCALLS            500
+#define SND_MAX_SYSCALLS            1024
 #define SND_MAX_SYS_NAME_LEN        256
 #define SND_MAX_INTERNAL_STRATEGIES 4
 
@@ -28,6 +28,7 @@ typedef enum _SND_SYSCALL_STATUS_CODE {
     SND_STATUS_RESOLVER_NOT_INITIALIZED,
     SND_STATUS_NTDLL_NOT_INITIALIZED,
     SND_STATUS_SPOOF_GADGET_NOT_FOUND,
+    SND_STATUS_SYSCALL_TABLE_OVERFLOW,
 } snd_syscall_status_code_t;
 
 const char *snd_syscall_status_to_string(int code);
@@ -100,6 +101,7 @@ snd_status_t snd_syscall_resolve_ssn_scan(DWORD func_hash, snd_syscall_entry_t *
  * @retval SND_OK On success.
  * @retval SND_STATUS_NULL_POINTER If @p entry_out is NULL.
  * @retval SND_STATUS_SSN_NOT_FOUND If the syscall cannot be resolved.
+ * @retval SND_STATUS_SYSCALL_TABLE_OVERFLOW If the number of `Zw*` exports exceeds `SND_MAX_SYSCALLS`.
  * @retval Any error returned by `snd_ntdll_get_clean_parser` or
  * `snd_pe_enumerate_exports` while building the sorted table.
  */
@@ -129,7 +131,7 @@ snd_status_t snd_syscall_find_spoof_scan(snd_syscall_entry_t *entry);
 #if SND_USE_DEFAULTS
 #define SND_SYSCALL_INVOKER_DEFAULT       snd_syscall_indirect_invoke_asm
 #define SND_SYSCALL_GADGET_FINDER_DEFAULT snd_syscall_find_gadget_scan
-#define SND_SYSCALL_SPOOF_FINDER_DEFAULT  snd_syscall_find_spoof_scan
+#define SND_SYSCALL_SPOOF_FINDER_DEFAULT  NULL
 #define SND_SYSCALL_RESOLVER_DEFAULT      snd_syscall_resolve_ssn_scan
 #else
 #define SND_SYSCALL_INVOKER_DEFAULT       NULL
@@ -139,8 +141,8 @@ snd_status_t snd_syscall_find_spoof_scan(snd_syscall_entry_t *entry);
 #endif
 
 /**
- * @brief Sets the primary syscall resolution strategy using a function pointer.
- * @param resolver The resolver function to use as the primary strategy.
+ * @brief Sets the primary syscall resolution strategy, or clears all strategies if NULL.
+ * @param resolver The resolver function to use as the primary strategy, or NULL to clear.
  */
 void snd_syscall_set_resolver(snd_syscall_resolver_t resolver);
 
@@ -176,8 +178,8 @@ void snd_syscall_set_spoof_finder(snd_syscall_gadget_finder_t finder);
  * When enabled, successful resolutions are memoized by function hash and reused
  * by later snd_syscall_invoke calls. The cache is bypassed whenever a spoof
  * finder is configured, since spoofed invocation intentionally rotates its
- * gadget/frame per call. Disabled by default. Replacing the resolver chain also
- * clears it; call this again after re-bootstrapping a new clean NTDLL.
+ * gadget/frame per call. Disabled by default. Reconfiguring resolvers/finders
+ * or updating clean NTDLL automatically invalidates stale entries.
  *
  * @param enabled TRUE to enable caching, FALSE to disable and clear.
  */

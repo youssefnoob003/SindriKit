@@ -94,6 +94,26 @@ class EvaluateReject(unittest.TestCase):
         ok, reason, _ = evaluate_test(tc(expect_reject=REJECT_MARKER), "", "", 3221225477)
         self.assertFalse(ok)
 
+    def test_reject_still_validates_expect_output(self):
+        case = tc(expect_reject=REJECT_MARKER, expect_output="Architecture incompatible")
+        ok, reason, _ = evaluate_test(case, "", f"{REJECT_MARKER} Architecture incompatible\n", 1)
+        self.assertTrue(ok, reason)
+        ok, reason, _ = evaluate_test(case, "", f"{REJECT_MARKER} some other error\n", 1)
+        self.assertFalse(ok)
+        self.assertIn("Architecture incompatible", reason)
+
+
+class EvaluateCrashCodes(unittest.TestCase):
+    def test_expanded_fatal_ntstatus_codes(self):
+        for code in (0xC0000005, 0xC0000006, 0xC000001D, 0xC0000094, 0xC0000096, 0xC00000FD, 0xC0000409):
+            ok, reason, _ = evaluate_test(tc(), "", "", code)
+            self.assertFalse(ok, f"expected unsigned crash code {hex(code)} to fail")
+            self.assertIn("crashed", reason)
+            signed = code - (1 << 32)
+            ok, reason, _ = evaluate_test(tc(expect_reject=REJECT_MARKER), "", f"{REJECT_MARKER} err", signed)
+            self.assertFalse(ok, f"expected signed crash code {signed} to fail")
+            self.assertIn("crashed", reason)
+
 
 class EvaluateFuzz(unittest.TestCase):
     def test_crash_fails(self):

@@ -69,6 +69,16 @@ static void test_string_helpers(void) {
 
     CHECK(snd_strnchr("abc", 'b', 3) != NULL);
     CHECK(snd_strnchr("abc", 'z', 3) == NULL);
+
+    uint32_t parsed = 0;
+    CHECK(snd_atou32_bounded("1234", 4, &parsed) && parsed == 1234u);
+    CHECK(!snd_atou32_bounded("12a4", 4, &parsed));
+    CHECK(!snd_atou32_bounded("12 ", 3, &parsed));
+
+    CHECK(snd_wcsnicmp(NULL, NULL, 4) == 0);
+    CHECK(snd_wcsnicmp(NULL, L"abc", 4) < 0);
+    CHECK(snd_wcsnicmp(L"abc", NULL, 4) > 0);
+    CHECK(snd_wcsnicmp(L"AbC", L"aBc", 3) == 0);
 }
 
 static void test_hash_determinism(void) {

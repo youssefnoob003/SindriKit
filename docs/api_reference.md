@@ -402,7 +402,7 @@ Far return to CS `0x33`. `pResult` may be NULL. Failures: `NULL_POINTER` (addres
 
 | Macro | Value |
 |---|---|
-| `SND_MAX_SYSCALLS` | 500 (sort-resolver cache) |
+| `SND_MAX_SYSCALLS` | 1024 (sort-resolver cache) |
 | `SND_MAX_SYS_NAME_LEN` | 256 |
 | `SND_MAX_INTERNAL_STRATEGIES` | 4 (resolver chain depth) |
 | `SND_SPOOF_FRAME_MIN_SIZE` / `MAX_SIZE` | 120 / 496 — must match ASM stack |
@@ -434,16 +434,16 @@ typedef snd_status_t (*snd_syscall_gadget_finder_t)(snd_syscall_entry_t *entry);
 
 | Function | Role |
 |---|---|
-| `void snd_syscall_set_resolver(resolver)` | Primary strategy; **resets** the chain to one entry |
+| `void snd_syscall_set_resolver(resolver)` | Primary strategy; **resets** the chain to one entry (`NULL` clears the chain) |
 | `snd_status_t snd_syscall_add_resolver(resolver)` | Fallback; `SYSCALL_PIPELINE_EXHAUSTED` if full |
 | `void snd_syscall_set_invoker(invoker)` | Direct / indirect / spoofed ASM |
 | `void snd_syscall_set_gadget_finder(finder)` | Required for indirect (and spoofed) |
 | `void snd_syscall_set_spoof_finder(finder)` | Required for spoofed |
 | `snd_status_t snd_syscall_resolve(hash, entry_out)` | First successful resolver; then gadget/spoof finders if set |
 | `snd_status_t snd_syscall_invoke(hash, args, NTSTATUS *out)` | Resolve + configured invoker |
-| `void snd_syscall_cache_enable(BOOL enabled)` | Opt-in memoization of resolved entries (256, cleared on disable/`set_resolver`); bypassed when a spoof finder is set |
+| `void snd_syscall_cache_enable(BOOL enabled)` | Opt-in memoization of resolved entries (256, invalidated on toggle, resolver/finder changes, and `snd_ntdll_set_clean`); bypassed when a spoof finder is set |
 
-`snd_syscall_resolve` / `invoke` distinctive codes: `SND_STATUS_NTDLL_NOT_INITIALIZED` (no clean NTDLL), `RESOLVER_NOT_INITIALIZED`, `SSN_NOT_FOUND`, `SYSCALL_INVOKER_NOT_INITIALIZED`, `GADGET_NOT_FOUND`, `SPOOF_GADGET_NOT_FOUND`.
+`snd_syscall_resolve` / `invoke` distinctive codes: `SND_STATUS_NTDLL_NOT_INITIALIZED` (no clean NTDLL), `RESOLVER_NOT_INITIALIZED`, `SSN_NOT_FOUND`, `SYSCALL_INVOKER_NOT_INITIALIZED`, `GADGET_NOT_FOUND`, `SPOOF_GADGET_NOT_FOUND`, `SYSCALL_TABLE_OVERFLOW`.
 
 Built-ins:
 
@@ -467,7 +467,7 @@ Default **0**. When **1**:
 |---|---|
 | `SND_SYSCALL_INVOKER_DEFAULT` | `snd_syscall_indirect_invoke_asm` |
 | `SND_SYSCALL_GADGET_FINDER_DEFAULT` | `snd_syscall_find_gadget_scan` |
-| `SND_SYSCALL_SPOOF_FINDER_DEFAULT` | `snd_syscall_find_spoof_scan` |
+| `SND_SYSCALL_SPOOF_FINDER_DEFAULT` | `NULL` (opt in via `snd_syscall_set_spoof_finder`) |
 | `SND_SYSCALL_RESOLVER_DEFAULT` | `snd_syscall_resolve_ssn_scan` |
 
 Otherwise all four are `NULL`. Defaults are macros so unused invokers/scanners are not pulled into CRT-less binaries.
@@ -715,6 +715,7 @@ Both resolve with `snd_ldr_pe_get_proc_address` and invoke only if `status_out.c
 typedef struct {
     LPVOID local_base, execution_base;
     SIZE_T allocated_size;
+    LPVOID metadata_base; /* host-local section/symbol maps (not copied remotely) */
     LPVOID *section_map;  /* 1-based section index → VA */
     LPVOID *symbol_map;
     LPVOID iat_base, trampolines_base, bss_base;
@@ -723,7 +724,6 @@ typedef struct {
 typedef enum {
     SND_COFF_STAGE_UNINITIALIZED = 0,
     SND_COFF_STAGE_PARSED,
-    SND_COFF_STAGE_MEM_ALLOCATED,
     SND_COFF_STAGE_SECTIONS_MAPPED,
     SND_COFF_STAGE_SYMBOLS_RESOLVED,
     SND_COFF_STAGE_RELOCATED,

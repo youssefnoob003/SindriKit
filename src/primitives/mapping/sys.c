@@ -1,4 +1,5 @@
-#include <sindri/common/string.h>
+#include "nt_common.h"
+
 #include <sindri/internal/nt/base.h>
 #include <sindri/internal/nt/process.h>
 #include <sindri/internal/windows/constants.h>
@@ -11,11 +12,9 @@ static snd_status_t WINAPI sys_mapping_open(const wchar_t *section_name, HANDLE 
     SND_CHECK_NULL(out_handle, section_name);
     *out_handle = NULL;
 
-    SND_UNICODE_STRING us_name;
-    snd_init_unicode_string(&us_name, section_name, snd_wcsnlen(section_name, SND_UNICODE_STRING_MAX_CHARS));
-
+    SND_UNICODE_STRING    us_name;
     SND_OBJECT_ATTRIBUTES obj_attr;
-    SND_InitializeObjectAttributes(&obj_attr, &us_name, SND_OBJ_CASE_INSENSITIVE, NULL, NULL);
+    snd_nt_mapping_prepare_attrs(section_name, &us_name, &obj_attr);
 
     snd_syscall_args_t args = {.arg1 = out_handle, .arg2 = (PVOID)(ULONG_PTR)SND_SECTION_MAP_READ, .arg3 = &obj_attr};
 

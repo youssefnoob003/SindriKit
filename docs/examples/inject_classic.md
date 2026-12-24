@@ -1,6 +1,6 @@
 # `unified inject classic` — Remote Injection
 
-**Implementation:** `pocs/src/cmd_inject_classic.c`
+**Implementation:** `pocs/src/cmd_inject.c`
 **Syntax:** `unified inject classic {shell|pe|coff} -f <payload> -p <pid> [options]`
 
 Injects into an existing process. Each mode runs the same **Open → Alloc → Write → Protect → Execute** pipeline with a different payload preparation strategy.

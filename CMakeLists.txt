@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(SindriKit VERSION 2.4.0 LANGUAGES C ASM_MASM)
+project(SindriKit VERSION 2.5.0 LANGUAGES C ASM_MASM)
 
 message(STATUS "SindriKit ${PROJECT_VERSION}")
 
@@ -101,8 +101,6 @@ else()
     set(HEAVENSGATE_ASM ${SND_SRC_DIR}/primitives/execution/heavens_gate/asm/heavens_gate_x86.asm)
 endif()
 
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
-
 set(SND_HASH_ALGO "DJB2" CACHE STRING "Hashing algorithm (DJB2, FNV1A)")
 string(TOUPPER "${SND_HASH_ALGO}" SND_HASH_ALGO)
 
@@ -116,16 +114,6 @@ execute_process(
 )
 if(NOT HASH_RES EQUAL 0)
     message(FATAL_ERROR "SindriKit: Failed to generate API hashes.")
-endif()
-
-set(STATUS_SCRIPT "${SND_SCRIPTS_DIR}/generate_status_codes.py")
-execute_process(
-    COMMAND ${Python3_EXECUTABLE} ${STATUS_SCRIPT}
-    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-    RESULT_VARIABLE STATUS_RES
-)
-if(NOT STATUS_RES EQUAL 0)
-    message(FATAL_ERROR "SindriKit: Failed to generate status codes markdown.")
 endif()
 
 # Force CMake to reconfigure automatically if the manifest or script changes

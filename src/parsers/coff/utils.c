@@ -11,7 +11,7 @@ snd_status_t snd_coff_get_symbol_name(const snd_coff_parser_t *parser, PSND_IMAG
                                       SIZE_T name_len) {
     SND_CHECK_NULL(parser, symbol, name_out, name_len);
 
-    snd_memzero(name_out, name_len);
+    name_out[0] = '\0';
 
     if (symbol->N.Name.Short == 0) {
         DWORD offset = symbol->N.Name.Long;
@@ -22,6 +22,10 @@ snd_status_t snd_coff_get_symbol_name(const snd_coff_parser_t *parser, PSND_IMAG
 
         char  *long_name = (char *)SND_PTR_ADD(parser->string_table, offset);
         SIZE_T remaining = parser->string_table_size - offset;
+
+        if (snd_strnlen(long_name, remaining) >= remaining) {
+            return SND_ERR(SND_STATUS_SYMBOL_ENTRY_MISSING);
+        }
 
         snd_strncpy(name_out, name_len, long_name, remaining);
     } else {
@@ -36,7 +40,7 @@ snd_status_t snd_coff_get_section_name(const snd_coff_parser_t *parser, PSND_IMA
                                        char *name_out, SIZE_T name_len) {
     SND_CHECK_NULL(parser, section, name_out, name_len);
 
-    snd_memzero(name_out, name_len);
+    name_out[0] = '\0';
 
     if (section->Name[0] == '/') {
         uint32_t offset = 0;
@@ -51,6 +55,10 @@ snd_status_t snd_coff_get_section_name(const snd_coff_parser_t *parser, PSND_IMA
 
         char  *long_name = (char *)SND_PTR_ADD(parser->string_table, offset);
         SIZE_T remaining = parser->string_table_size - offset;
+
+        if (snd_strnlen(long_name, remaining) >= remaining) {
+            return SND_ERR(SND_STATUS_SECTION_HEADER_MISSING);
+        }
 
         snd_strncpy(name_out, name_len, long_name, remaining);
     } else {

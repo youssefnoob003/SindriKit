@@ -50,6 +50,8 @@ const char *snd_prim_status_to_string(int code) {
         return "Process creation failed";
     case SND_STATUS_PROCESS_OPEN_FAILED:
         return "Process open failed";
+    case SND_STATUS_PROCESS_TERMINATE_FAILED:
+        return "Process termination failed";
     case SND_STATUS_PROCESS_REMOTE_ALLOC_FAILED:
         return "Remote memory allocation failed";
     case SND_STATUS_PROCESS_REMOTE_FREE_FAILED:

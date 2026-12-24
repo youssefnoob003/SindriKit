@@ -18,6 +18,9 @@ jobs:
     - name: Verify links, anchors, fences and identifiers
       run: python scripts/audit_docs.py
 
+    - name: Verify generated status codes doc is up to date
+      run: python scripts/generate_status_codes.py --check
+
     - name: Integration runner self-tests
       run: python tests/loaders/selftest_common.py
 

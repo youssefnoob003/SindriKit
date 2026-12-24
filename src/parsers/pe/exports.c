@@ -160,7 +160,11 @@ static snd_status_t pe_get_export_address_impl(const snd_pe_parser_t *parser, co
         if (!fwd_str) {
             return SND_ERR_CTX(SND_STATUS_EXPORT_FORWARDER_INVALID, "Forwarder string RVA outside image bounds");
         }
-        SIZE_T max_fwd = (export_dir.VirtualAddress + export_dir.Size) - func_rva;
+        if (SND_ADD_OVERFLOWS_DWORD(export_dir.VirtualAddress, export_dir.Size) ||
+            func_rva < export_dir.VirtualAddress || func_rva >= export_dir.VirtualAddress + export_dir.Size) {
+            return SND_ERR(SND_STATUS_EXPORT_DIRECTORY_OVERFLOW);
+        }
+        SIZE_T max_fwd = (SIZE_T)(export_dir.VirtualAddress + export_dir.Size) - (SIZE_T)func_rva;
 
         SIZE_T fwd_offset    = SND_PTR_DIFF(fwd_str, parser->source.data);
         SIZE_T max_available = parser->source.size - fwd_offset;
@@ -197,11 +201,6 @@ static snd_status_t pe_get_export_address_impl(const snd_pe_parser_t *parser, co
         snd_pe_parser_t fwd_parser;
 
         SND_TRY(snd_pe_parse(&fwd_buf, TRUE, &fwd_parser));
-
-        SIZE_T fwd_image_size = SND_PE_GET_NT_FIELD(&fwd_parser, OptionalHeader.SizeOfImage);
-        if (fwd_image_size > 0) {
-            fwd_parser.source.size = fwd_image_size;
-        }
 
         const char *fwd_func = dot + 1;
 
@@ -258,11 +257,18 @@ snd_status_t snd_pe_enumerate_exports(const snd_pe_parser_t *parser, snd_pe_expo
         return SND_OK;
     }
 
-    DWORD *names = (DWORD *)snd_pe_rva_to_ptr(parser, exp_dir->AddressOfNames, exp_dir->NumberOfNames * sizeof(DWORD));
-    DWORD *funcs =
-        (DWORD *)snd_pe_rva_to_ptr(parser, exp_dir->AddressOfFunctions, exp_dir->NumberOfFunctions * sizeof(DWORD));
+    if (SND_MUL_OVERFLOWS_SIZET(exp_dir->NumberOfNames, sizeof(DWORD)) ||
+        SND_MUL_OVERFLOWS_SIZET(exp_dir->NumberOfFunctions, sizeof(DWORD)) ||
+        SND_MUL_OVERFLOWS_SIZET(exp_dir->NumberOfNames, sizeof(WORD))) {
+        return SND_ERR(SND_STATUS_EXPORT_DIRECTORY_OVERFLOW);
+    }
+
+    DWORD *names =
+        (DWORD *)snd_pe_rva_to_ptr(parser, exp_dir->AddressOfNames, (SIZE_T)exp_dir->NumberOfNames * sizeof(DWORD));
+    DWORD *funcs = (DWORD *)snd_pe_rva_to_ptr(parser, exp_dir->AddressOfFunctions,
+                                               (SIZE_T)exp_dir->NumberOfFunctions * sizeof(DWORD));
     WORD *ords =
-        (WORD *)snd_pe_rva_to_ptr(parser, exp_dir->AddressOfNameOrdinals, exp_dir->NumberOfNames * sizeof(WORD));
+        (WORD *)snd_pe_rva_to_ptr(parser, exp_dir->AddressOfNameOrdinals, (SIZE_T)exp_dir->NumberOfNames * sizeof(WORD));
 
     if (!funcs) {
         return SND_ERR(SND_STATUS_EXPORT_DIRECTORY_INVALID);
@@ -274,7 +280,14 @@ snd_status_t snd_pe_enumerate_exports(const snd_pe_parser_t *parser, snd_pe_expo
         }
 
         const char *func_name = (const char *)snd_pe_rva_to_ptr(parser, names[i], 1);
-        WORD        ord_val   = ords[i];
+        if (func_name) {
+            SIZE_T name_off  = SND_PTR_DIFF(func_name, parser->source.data);
+            SIZE_T max_avail = parser->source.size - name_off;
+            if (snd_strnlen(func_name, max_avail) == max_avail) {
+                func_name = NULL;
+            }
+        }
+        WORD ord_val = ords[i];
 
         if (ord_val >= exp_dir->NumberOfFunctions) {
             continue;

@@ -9,6 +9,9 @@ snd_status_t snd_coff_get_relocation_patch_size(BOOL is_64bit, WORD reloc_type, 
 
     if (is_64bit) {
         switch (reloc_type) {
+        case SND_IMAGE_REL_AMD64_ABSOLUTE:
+            *size_out = 0;
+            return SND_OK;
         case SND_IMAGE_REL_AMD64_ADDR64:
             *size_out = 8;
             return SND_OK;
@@ -26,6 +29,9 @@ snd_status_t snd_coff_get_relocation_patch_size(BOOL is_64bit, WORD reloc_type, 
         }
     } else {
         switch (reloc_type) {
+        case SND_IMAGE_REL_I386_ABSOLUTE:
+            *size_out = 0;
+            return SND_OK;
         case SND_IMAGE_REL_I386_DIR32:
         case SND_IMAGE_REL_I386_DIR32NB:
         case SND_IMAGE_REL_I386_REL32:
@@ -79,9 +85,14 @@ snd_status_t snd_coff_get_relocations(const snd_coff_parser_t *parser, const SND
     }
 
     if (is_extended) {
-        *relocations_out =
-            (PSND_IMAGE_RELOCATION)SND_PTR_ADD(parser->source.data, reloc_offset + sizeof(SND_IMAGE_RELOCATION));
-        *count_out = num_relocs - 1;
+        if (num_relocs <= 1) {
+            *relocations_out = NULL;
+            *count_out       = 0;
+        } else {
+            *relocations_out =
+                (PSND_IMAGE_RELOCATION)SND_PTR_ADD(parser->source.data, reloc_offset + sizeof(SND_IMAGE_RELOCATION));
+            *count_out = num_relocs - 1;
+        }
     } else {
         *relocations_out = (PSND_IMAGE_RELOCATION)SND_PTR_ADD(parser->source.data, reloc_offset);
         *count_out       = num_relocs;

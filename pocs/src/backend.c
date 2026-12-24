@@ -5,15 +5,16 @@ void apply_syscall_style(const syscall_style_t *cfg) {
     snd_syscall_cache_enable(cfg->cache ? TRUE : FALSE);
 
     if (cfg->invoke == INVOKE_DIRECT) {
+        snd_syscall_set_gadget_finder(NULL);
         snd_syscall_set_invoker(snd_syscall_direct_invoke_asm);
     } else if (cfg->invoke == INVOKE_SPOOFED) {
+        snd_syscall_set_gadget_finder(snd_syscall_find_gadget_scan);
         snd_syscall_set_spoof_finder(snd_syscall_find_spoof_scan);
         snd_syscall_set_invoker(snd_syscall_spoofed_invoke_asm);
     } else {
+        snd_syscall_set_gadget_finder(snd_syscall_find_gadget_scan);
         snd_syscall_set_invoker(snd_syscall_indirect_invoke_asm);
     }
-
-    snd_syscall_set_gadget_finder(snd_syscall_find_gadget_scan);
 
     // "scan -> sort" is the implicit default when neither resolver flag is set.
     if (cfg->resolve_sort && !cfg->resolve_scan) {

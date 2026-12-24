@@ -1,7 +1,8 @@
+import argparse
 import os
+import random
 import shutil
 import sys
-import argparse
 
 import passes.masm_mutate
 import passes.struct_shuffle
@@ -11,6 +12,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="SindriKit Pre-Compilation Polymorphic Mutation Engine")
     parser.add_argument("--in-dir", required=True, help="source directory")
     parser.add_argument("--out-dir", required=True, help="Output directory for morphed source")
+    parser.add_argument("--seed", type=int, default=None, help="Optional PRNG seed for reproducible output")
     return parser.parse_args()
 
 def setup_tmp_workspace(src_dir, build_tmp_dir):
@@ -47,6 +49,9 @@ def run_mutation_passes(build_tmp_dir):
 
 def main():
     args = parse_args()
+
+    if args.seed is not None:
+        random.seed(args.seed)
 
     try:
         setup_tmp_workspace(args.in_dir, args.out_dir)

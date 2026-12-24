@@ -7,10 +7,12 @@
 snd_ffi_bridge_x64 PROC FRAME
 
     ; -----------------------------------------------------------------------
-    ; Prologue: save 5 non-volatile registers.
-    ;   5 pushes * 8 = 40 bytes.  RSP on entry is 8 mod 16, after 5 pushes:
-    ;   8 + 40 = 48, which is 0 mod 16.  Perfect alignment for the upcoming sub.
+    ; Prologue: save RBP and 5 non-volatile registers, pad 8 bytes to maintain
+    ;   16-byte stack alignment, and establish RBP as the Win64 SEH frame
+    ;   pointer before the dynamic stack allocation below.
     ; -----------------------------------------------------------------------
+    push    rbp
+    .pushreg rbp
     push    rbx
     .pushreg rbx
     push    r12
@@ -21,6 +23,10 @@ snd_ffi_bridge_x64 PROC FRAME
     .pushreg r14
     push    r15
     .pushreg r15
+    sub     rsp, 8
+    .allocstack 8
+    mov     rbp, rsp
+    .setframe rbp, 0
     .endprolog
 
     ; -----------------------------------------------------------------------
@@ -102,13 +108,13 @@ do_call:
     ; -----------------------------------------------------------------------
     ; Epilogue.
     ; -----------------------------------------------------------------------
-    add     rsp, r15                ; restore RSP
-
+    lea     rsp, [rbp + 8]          ; release dynamic alloc + 8-byte pad
     pop     r15
     pop     r14
     pop     r13
     pop     r12
     pop     rbx
+    pop     rbp
     ret
 
 snd_ffi_bridge_x64 ENDP

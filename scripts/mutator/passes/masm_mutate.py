@@ -10,6 +10,27 @@ def get_junk_math(reg):
         f"mov {reg}, {reg}"
     ]
 
+_SKIP_MNEMONICS = (
+    'db', 'dw', 'dd', 'dq', 'dt',
+    'public', 'extern', 'extrn', 'proto', 'proc', 'endp', 'end',
+    'struc', 'ends', 'align', 'option', 'include', 'includelib',
+    'equ', 'textequ', 'macro', 'endm',
+    'ret', 'retf', 'retn', 'call', 'jmp', 'syscall', 'sysenter', 'int',
+    'je', 'jz', 'jne', 'jnz',
+    'jg', 'jnle', 'jge', 'jnl',
+    'jl', 'jnge', 'jle', 'jng',
+    'ja', 'jnbe', 'jae', 'jnb',
+    'jb', 'jnae', 'jbe', 'jna',
+    'js', 'jns', 'jc', 'jnc', 'jo',
+    'jno', 'jp', 'jpe', 'jnp', 'jpo',
+    'jcxz', 'jecxz', 'jrcxz',
+    'loop', 'loope', 'loopz', 'loopne', 'loopnz',
+)
+
+_PROC_FRAME_RE = re.compile(r'\bproc\s+frame\b', re.IGNORECASE)
+_INSTR_RE = re.compile(r'^[a-zA-Z]+\b')
+
+
 def mutate_masm_file(filepath):
     """
     Reads an assembly file, injects metamorphic mutations, and overwrites it.
@@ -17,7 +38,7 @@ def mutate_masm_file(filepath):
     if not filepath.endswith(".asm"):
         return
 
-    is_x64 = "x64" in filepath
+    is_x64 = "x64" in os.path.basename(filepath).lower()
 
     if is_x64:
         volatile_registers = ['r8', 'r9', 'rax']
@@ -36,56 +57,73 @@ def mutate_masm_file(filepath):
             "xchg edx, edx"
         ]
 
-    with open(filepath, 'r') as f:
+    with open(filepath, 'r', encoding='utf-8') as f:
         lines = f.readlines()
 
     mutated_lines = []
 
-    instr_pattern = re.compile(r'^\s*[a-zA-Z]+\s+[^:]*$')
-
     has_ended = False
-    skip_next = False
+    no_mutate = False
+    in_prolog = False
 
     for line in lines:
-        stripped = line.strip()
-        lower_stripped = stripped.lower()
+        raw_stripped = line.strip()
+        upper_stripped = raw_stripped.upper()
 
         mutated_lines.append(line)
 
-        if lower_stripped == "end":
+        if "SND_NO_MUTATE_START" in upper_stripped:
+            no_mutate = True
+            continue
+        if "SND_NO_MUTATE_END" in upper_stripped:
+            no_mutate = False
+            continue
+
+        code_part = line.split(';', 1)[0].strip()
+        lower_code = code_part.lower()
+
+        if lower_code == "end":
             has_ended = True
+            continue
 
-        is_cmp_or_test = lower_stripped.startswith(('test', 'cmp'))
+        if _PROC_FRAME_RE.search(lower_code):
+            in_prolog = True
+            continue
+        if in_prolog:
+            if lower_code == ".endprolog":
+                in_prolog = False
+            continue
 
-        is_control_flow = lower_stripped.startswith((
-            'ret', 'call', 'jmp',
-            'je', 'jz', 'jne', 'jnz',
-            'jg', 'jnle', 'jge', 'jnl',
-            'jl', 'jnge', 'jle', 'jng',
-            'ja', 'jnbe', 'jae', 'jnb',
-            'jb', 'jnae', 'jbe', 'jna',
-            'js', 'jns', 'jc', 'jnc', 'jo',
-            'jno', 'jp', 'jpe', 'jnp', 'jpo'
-        ))
+        if not code_part or code_part.startswith('.') or ':' in code_part:
+            continue
 
-        can_mutate = not has_ended and instr_pattern.match(line) and not is_control_flow and not skip_next
+        tokens = lower_code.split()
+        mnemonic = tokens[0] if tokens else ""
 
-        skip_next = is_cmp_or_test
+        is_cmp_or_test = mnemonic in ('test', 'cmp')
+        is_skipped = mnemonic in _SKIP_MNEMONICS
+
+        can_mutate = (
+            not has_ended
+            and not no_mutate
+            and _INSTR_RE.match(code_part)
+            and not is_skipped
+            and not is_cmp_or_test
+        )
 
         if can_mutate:
             if random.random() < 0.50:
                 choice = random.choice(['nop', 'math'])
+                indent = line[:len(line) - len(line.lstrip())]
                 if choice == 'nop':
                     nop_instr = random.choice(functional_nops)
-                    indent = line[:len(line) - len(line.lstrip())]
                     mutated_lines.append(f"{indent}{nop_instr} ; [mutator: functional nop]\n")
                 else:
                     reg = random.choice(volatile_registers)
                     math_instr = random.choice(get_junk_math(reg))
-                    indent = line[:len(line) - len(line.lstrip())]
                     mutated_lines.append(f"{indent}{math_instr} ; [mutator: junk math]\n")
 
-    with open(filepath, 'w') as f:
+    with open(filepath, 'w', encoding='utf-8') as f:
         f.writelines(mutated_lines)
 
 def run(build_dir):
@@ -96,8 +134,9 @@ def run(build_dir):
     if not os.path.exists(src_dir):
         return
 
-    for root, _, files in os.walk(src_dir):
-        for file in files:
+    for root, dirs, files in os.walk(src_dir):
+        dirs.sort()
+        for file in sorted(files):
             if file.endswith(".asm"):
                 filepath = os.path.join(root, file)
                 mutate_masm_file(filepath)

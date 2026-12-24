@@ -81,7 +81,7 @@ The baseline **Alloc → Write → Protect → Execute** pattern. The payload bu
 - The shellcode path does not parse PE structures or touch the loader domain.
 - Backend choice (`snd_proc_win` / `_nt` / `_sys`) determines telemetry surface — see [process primitives](../primitives/process/internals.md).
 
-### Example (`pocs/src/cmd_inject_classic.c`, invoked as `unified inject classic`)
+### Example (`pocs/src/cmd_inject.c`, invoked as `unified inject classic`)
 
 ```c
 snd_inj_ctx_t inj_ctx = {0};
@@ -129,7 +129,7 @@ The PE chain deliberately interleaves loader and injection stages so relocations
 
 For DLL payloads, the remote thread starts at `AddressOfEntryPoint` (the DLL entry symbol, typically `DllMain`) with **`NULL` thread parameter** — not a typed `DllMain(hinst, DLL_PROCESS_ATTACH, NULL)` call. Do not assume `DLL_PROCESS_ATTACH` semantics; this differs from local `snd_ldr_pe_execute_image` in `chain.c`.
 
-### Example (`pocs/src/cmd_inject_classic.c`, invoked as `unified inject classic`)
+### Example (`pocs/src/cmd_inject.c`, invoked as `unified inject classic`)
 
 ```c
 snd_ldr_pe_ctx_t ldr_ctx = {0};
@@ -160,22 +160,23 @@ The COFF chain relies on allocating a remote buffer that is large enough to hold
 |---|---|---|
 | 1 | Loader | `snd_coff_parse` → `SND_COFF_STAGE_PARSED` |
 | 2 | Loader | `snd_ldr_coff_allocate_and_copy_sections` — local mapping |
-| 3 | Injection | `snd_inj_open_target` |
-| 4 | Injection | `snd_inj_alloc_remote_size` — remote RW sized to `allocated_size + arg_len` |
-| 5 | Loader | `ldr_ctx->target.execution_base = inj_ctx->remote_base` |
-| 6 | Loader | `snd_ldr_coff_resolve_symbols` |
-| 7 | Loader | `snd_ldr_coff_apply_relocations` |
-| 8 | Injection | `snd_inj_write_payload` — writes baked image to remote |
-| 9 | Injection | Optional: write BOF arguments buffer to `remote_base + allocated_size` |
-| 10 | Injection | `snd_inj_set_protections_with_plan` — per-section, RW metadata/IAT/BSS, RX trampolines, and RW argument buffer |
-| 11 | Injection | `snd_ldr_coff_resolve_entry_offset`, calculate `remote_entry_point`, and `snd_inj_classic_execute` |
+| 3 | Loader | `snd_ldr_coff_resolve_entry_offset` — validate entry symbol before acquiring target |
+| 4 | Injection | `snd_inj_open_target` |
+| 5 | Injection | `snd_inj_alloc_remote_size` — remote RW sized to `allocated_size + arg_len` |
+| 6 | Loader | `ldr_ctx->target.execution_base = inj_ctx->remote_base` |
+| 7 | Loader | `snd_ldr_coff_resolve_symbols` |
+| 8 | Loader | `snd_ldr_coff_apply_relocations` |
+| 9 | Injection | `snd_inj_write_payload` — writes baked image to remote |
+| 10 | Injection | Optional: write BOF arguments buffer to `remote_base + allocated_size` |
+| 11 | Injection | `snd_inj_set_protections_with_plan` — per-section, RW IAT/BSS, RX trampolines, and RW argument buffer |
+| 12 | Injection | Calculate `remote_entry_point` and invoke `snd_inj_classic_execute` |
 
 **Key behaviors:**
 
-- **Arguments passing:** The arguments buffer is appended to the payload memory. `create_remote_thread` is invoked with `lpParameter` pointing to this remote argument buffer, adhering to the BOF argument convention `(char *args, int arg_len)`.
+- **Arguments passing:** The arguments buffer is appended to the remote payload memory. Classic (`CreateRemoteThread`/`NtCreateThreadEx`) and APC (`QueueUserAPC`/`NtQueueApcThread`) forward only the single OS parameter (`remote_arg`). Thread hijack forwards both `(remote_arg, arg_len)` via the architecture entry frame.
 - **Relocations & Trampolines:** Because COFF payloads might call Windows API via `mod_api`, any absolute addresses injected during symbol resolution are automatically relocated to be accurate when the image lands in the remote memory space.
 
-### Example (`pocs/src/cmd_inject_classic.c`, invoked as `unified inject classic`)
+### Example (`pocs/src/cmd_inject.c`, invoked as `unified inject classic`)
 
 ```c
 snd_ldr_coff_ctx_t ldr_ctx = {0};
@@ -222,7 +223,7 @@ For PE and COFF paths, the loader steps (parse, local map, relocate, resolve) ar
 > [!WARNING]
 > When using `--nt` or `--sys` backends, the target process is created via `NtCreateUserProcess` without CSRSS registration. GUI-heavy targets (e.g. `notepad.exe`) will crash during subsystem initialisation. Use lightweight executables like `calc.exe` as targets, or fall back to `--win`. See [Known Limitation: CSRSS Registration](../primitives/process/internals.md#known-limitation-csrss-registration-and-gui-targets).
 
-### Example (`pocs/src/cmd_inject_apc.c`, invoked as `unified inject apc`)
+### Example (`pocs/src/cmd_inject.c`, invoked as `unified inject apc`)
 
 ```c
 snd_inj_ctx_t inj_ctx = {0};
@@ -279,7 +280,7 @@ the execute stage is technique-native.
   knowledge (argument placement, alignment, EFLAGS) is owned by
   `internal/windows/context.h`.
 
-### Example (`pocs/src/cmd_inject_hijack.c`, invoked as `unified inject hijack`)
+### Example (`pocs/src/cmd_inject.c`, invoked as `unified inject hijack`)
 
 ```c
 snd_inj_ctx_t inj_ctx = {0};

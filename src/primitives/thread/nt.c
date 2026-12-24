@@ -1,3 +1,5 @@
+#include "nt_common.h"
+
 #include <sindri/internal/nt/api.h>
 #include <sindri/internal/windows/context.h>
 #include <sindri/internal/windows/types.h>
@@ -50,8 +52,8 @@ static snd_status_t WINAPI nt_get_context(HANDLE thread, SND_THREAD_REGISTERS *o
     FARPROC func_addr = NULL;
     SND_TRY(snd_ntdll_get_active_export(SND_HASH_NTGETCONTEXTTHREAD, &func_addr));
 
-    SND_NATIVE_CONTEXT native = {0};
-    native.ContextFlags       = SND_CONTEXT_ARCH_FLAGS;
+    SND_NATIVE_CONTEXT native;
+    snd_nt_thread_prepare_context(&native);
 
     SND_NtGetContextThread_t pNtGetContextThread = (SND_NtGetContextThread_t)func_addr;
     NTSTATUS                 nt_status           = pNtGetContextThread(thread, &native);
@@ -73,8 +75,8 @@ static snd_status_t WINAPI nt_set_context(HANDLE thread, const SND_THREAD_REGIST
 
     /* Fetch the live context first so control/segment state (e.g. SegGs -> TEB)
        survives; only the projected registers are overwritten. */
-    SND_NATIVE_CONTEXT native = {0};
-    native.ContextFlags       = SND_CONTEXT_ARCH_FLAGS;
+    SND_NATIVE_CONTEXT native;
+    snd_nt_thread_prepare_context(&native);
 
     SND_NtGetContextThread_t pNtGetContextThread = (SND_NtGetContextThread_t)get_addr;
     NTSTATUS                 nt_status           = pNtGetContextThread(thread, &native);
@@ -90,7 +92,7 @@ static snd_status_t WINAPI nt_set_context(HANDLE thread, const SND_THREAD_REGIST
 }
 
 static snd_status_t WINAPI nt_close_thread(HANDLE handle) {
-    if (!handle) {
+    if (!snd_nt_thread_is_valid_handle(handle)) {
         return SND_OK;
     }
 

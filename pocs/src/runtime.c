@@ -11,6 +11,11 @@ size_t poc_strlen(const char *value) {
 }
 
 static unsigned long long poc_parse_unsigned(const char *value, char **end, int base) {
+    if (!value) {
+        if (end)
+            *end = NULL;
+        return 0;
+    }
     const char        *cursor = value;
     unsigned long long result = 0;
     int                digits = 0;

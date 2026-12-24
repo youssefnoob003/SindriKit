@@ -1,3 +1,4 @@
+#include <sindri/common/debug.h>
 #include <sindri/status.h>
 
 const char *snd_cli_status_to_string(int code) {
@@ -8,7 +9,7 @@ const char *snd_cli_status_to_string(int code) {
     case SND_STATUS_INVALID_COMMAND_LINE_ARG:
         return "Unknown or invalid command-line argument";
     default:
-        return "Unkown error code";
+        return "Unknown error code";
     }
 #else
     (void)code;

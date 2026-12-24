@@ -20,6 +20,7 @@ snd_hg_invoke_x86 proc
     push esi
     push ebx
 
+    ; SND_NO_MUTATE_START
     ; 1. Enter Heaven's Gate (CS = 0x33)
     push 33h
     call next_inst
@@ -110,6 +111,7 @@ next_inst:
     ; =========================================================================
     ; 32-BIT MODE resumed
     ; =========================================================================
+    ; SND_NO_MUTATE_END
 
     pop ebx
     pop esi

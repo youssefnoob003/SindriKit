@@ -5,7 +5,7 @@
 ; Exports:
 ;   snd_syscall_direct_invoke_asm
 ;
-; Invokes a syscall with up to 10 arguments safely, setting up the
+; Invokes a syscall with up to 11 arguments safely, setting up the
 ; required stack and register states for the x64 calling convention.
 ; ===========================================================================
 
@@ -14,10 +14,12 @@
 PUBLIC snd_syscall_direct_invoke_asm
 
 ; snd_syscall_direct_invoke_asm(SND_SYSCALL_ARGS* args)
-snd_syscall_direct_invoke_asm PROC
+snd_syscall_direct_invoke_asm PROC FRAME
     ; Allocate 96 bytes on stack to safely store args 5-11
     ; (32 bytes shadow space + 56 bytes for 7 args + 8 bytes padding for 16-byte alignment)
     sub rsp, 96
+    .ALLOCSTACK 96
+    .ENDPROLOG
 
     ; RCX points to SND_SYSCALL_ARGS struct
     ; Setup stack arguments (args 5-11) safely in our new frame

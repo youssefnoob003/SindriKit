@@ -1,6 +1,6 @@
 # `unified inject apc` — Early-Bird APC Injection
 
-**Implementation:** `pocs/src/cmd_inject_apc.c`
+**Implementation:** `pocs/src/cmd_inject.c`
 **Syntax:** `unified inject apc {shell|pe|coff} -f <payload> -t <target_image> [options]`
 
 Spawns a target process in a suspended state, injects the payload, queues an APC to its initial thread, and resumes it. The syscall profile is the default: `--sys` with the direct invoker.

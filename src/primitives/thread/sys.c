@@ -1,3 +1,5 @@
+#include "nt_common.h"
+
 #include <sindri/common/debug.h>
 #include <sindri/internal/nt/base.h>
 #include <sindri/internal/nt/process.h>
@@ -54,8 +56,8 @@ static snd_status_t WINAPI sys_suspend_thread(HANDLE thread) {
 static snd_status_t WINAPI sys_get_context(HANDLE thread, SND_THREAD_REGISTERS *out_regs) {
     SND_CHECK_NULL(thread, out_regs);
 
-    SND_NATIVE_CONTEXT native = {0};
-    native.ContextFlags       = SND_CONTEXT_ARCH_FLAGS;
+    SND_NATIVE_CONTEXT native;
+    snd_nt_thread_prepare_context(&native);
 
     snd_syscall_args_t args = {.arg1 = thread, .arg2 = &native};
 
@@ -73,8 +75,8 @@ static snd_status_t WINAPI sys_get_context(HANDLE thread, SND_THREAD_REGISTERS *
 static snd_status_t WINAPI sys_set_context(HANDLE thread, const SND_THREAD_REGISTERS *in_regs) {
     SND_CHECK_NULL(thread, in_regs);
 
-    SND_NATIVE_CONTEXT native = {0};
-    native.ContextFlags       = SND_CONTEXT_ARCH_FLAGS;
+    SND_NATIVE_CONTEXT native;
+    snd_nt_thread_prepare_context(&native);
 
     snd_syscall_args_t get_args = {.arg1 = thread, .arg2 = &native};
 
@@ -97,7 +99,7 @@ static snd_status_t WINAPI sys_set_context(HANDLE thread, const SND_THREAD_REGIS
 }
 
 static snd_status_t WINAPI sys_close_thread(HANDLE handle) {
-    if (!handle || handle == INVALID_HANDLE_VALUE) {
+    if (!snd_nt_thread_is_valid_handle(handle)) {
         return SND_OK;
     }
 

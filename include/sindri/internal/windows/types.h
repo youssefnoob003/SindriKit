@@ -1,6 +1,7 @@
 #ifndef SND_INTERNAL_WINDOWS_TYPES_H
 #define SND_INTERNAL_WINDOWS_TYPES_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #if defined(SND_USE_WINDOWS_SDK)
@@ -56,8 +57,8 @@ typedef const wchar_t *PCWSTR;
 typedef char          *PSTR;
 typedef const char    *PCSTR;
 typedef const char    *LPCSTR;
-typedef int            NTSTATUS;
-typedef long           ACCESS_MASK;
+typedef long           NTSTATUS;
+typedef unsigned long  ACCESS_MASK;
 #ifndef INVALID_HANDLE_VALUE
 #define INVALID_HANDLE_VALUE ((HANDLE)(LONG_PTR) - 1)
 #endif

@@ -28,6 +28,9 @@ static void print_global_usage(const char *prog) {
 }
 
 int unified_main(int argc, char *argv[]) {
+    if (argc < 1 || !argv || !argv[0]) {
+        return SND_STATUS_MISSING_COMMAND_LINE_ARGS;
+    }
     if (argc < 2) {
         print_global_usage(argv[0]);
         return SND_STATUS_MISSING_COMMAND_LINE_ARGS;

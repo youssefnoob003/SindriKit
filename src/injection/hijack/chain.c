@@ -15,6 +15,7 @@ snd_status_t snd_inj_hijack_shell(snd_inj_ctx_t *ctx) {
 }
 
 snd_status_t snd_inj_hijack_pe(snd_ldr_pe_ctx_t *ldr_ctx, snd_inj_ctx_t *inj_ctx) {
+    SND_CHECK_NULL(ldr_ctx, inj_ctx);
     SND_INJ_TRY(inj_ctx, snd_inj_prepare_pe(ldr_ctx, inj_ctx, SND_INJ_TARGET_SUSPENDED));
     SND_INJ_TRY_WITH_CLEANUP(inj_ctx, snd_ldr_pe_free_mapped_image(ldr_ctx), snd_inj_hijack_execute(inj_ctx, 0, 0));
     return SND_OK;
@@ -22,6 +23,7 @@ snd_status_t snd_inj_hijack_pe(snd_ldr_pe_ctx_t *ldr_ctx, snd_inj_ctx_t *inj_ctx
 
 snd_status_t snd_inj_hijack_coff(snd_ldr_coff_ctx_t *ldr_ctx, snd_inj_ctx_t *inj_ctx, const char *entry_point,
                                  void *args, int arg_len) {
+    SND_CHECK_NULL(ldr_ctx, inj_ctx);
     SND_INJ_TRY(inj_ctx, snd_inj_prepare_coff(ldr_ctx, inj_ctx, SND_INJ_TARGET_SUSPENDED, entry_point, args, arg_len));
     SND_INJ_TRY_WITH_CLEANUP(inj_ctx, snd_ldr_coff_free_mapped_image(ldr_ctx),
                              snd_inj_hijack_execute(inj_ctx, (ULONG_PTR)inj_ctx->remote_arg, (ULONG_PTR)arg_len));

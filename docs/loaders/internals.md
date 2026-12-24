@@ -53,8 +53,7 @@ When `snd_ldr_coff_resolve_symbols` encounters an external symbol:
 |---|---|---|
 | `SND_COFF_STAGE_UNINITIALIZED` | — | Empty context |
 | `SND_COFF_STAGE_PARSED` | `snd_coff_parse` | Raw COFF parsed |
-| `SND_COFF_STAGE_MEM_ALLOCATED` | `snd_ldr_coff_allocate_and_copy_sections` | Virtual memory reserved |
-| `SND_COFF_STAGE_SECTIONS_MAPPED` | same | Sections copied, metadata zeroed |
+| `SND_COFF_STAGE_SECTIONS_MAPPED` | `snd_ldr_coff_allocate_and_copy_sections` | Virtual memory reserved, sections copied, metadata zeroed |
 | `SND_COFF_STAGE_SYMBOLS_RESOLVED` | `snd_ldr_coff_resolve_symbols` | Externals resolved |
 | `SND_COFF_STAGE_RELOCATED` | `snd_ldr_coff_apply_relocations` | Section relocations applied |
 | `SND_COFF_STAGE_READY_FOR_EXECUTION` | `snd_ldr_coff_apply_memory_protections` | Final section protections applied |

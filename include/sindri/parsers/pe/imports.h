@@ -4,7 +4,6 @@
 #include <sindri/common/macros.h>
 #include <sindri/internal/windows/pe.h>
 #include <sindri/parsers/pe/parser.h>
-#include <sindri/primitives/os_api.h>
 #include <sindri/status/core.h>
 
 SND_BEGIN_EXTERN_C

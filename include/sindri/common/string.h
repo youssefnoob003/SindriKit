@@ -77,7 +77,7 @@ SND_FORCE_INLINE const char *snd_strnchr(const char *str, char c, size_t max_len
  */
 SND_FORCE_INLINE int snd_strncmp(const char *s1, const char *s2, size_t max_len) {
     if (!s1 || !s2)
-        return (s1 == s2) ? 0 : ((s1 < s2) ? -1 : 1);
+        return (s1 == s2) ? 0 : (s1 == NULL ? -1 : 1);
     for (size_t i = 0; i < max_len; i++) {
         if (s1[i] != s2[i])
             return (int)((unsigned char)s1[i] - (unsigned char)s2[i]);
@@ -92,7 +92,7 @@ SND_FORCE_INLINE int snd_strncmp(const char *s1, const char *s2, size_t max_len)
  */
 SND_FORCE_INLINE int snd_strnicmp(const char *s1, const char *s2, size_t max_len) {
     if (!s1 || !s2)
-        return (s1 == s2) ? 0 : ((s1 < s2) ? -1 : 1);
+        return (s1 == s2) ? 0 : (s1 == NULL ? -1 : 1);
     for (size_t i = 0; i < max_len; i++) {
         char c1 = s1[i];
         char c2 = s2[i];
@@ -127,6 +127,8 @@ SND_FORCE_INLINE size_t snd_wcsnlen(const wchar_t *str, size_t max_len) {
 SND_FORCE_INLINE int snd_wcsnicmp(const wchar_t *s1, const wchar_t *s2, size_t n) {
     if (n == 0)
         return 0;
+    if (!s1 || !s2)
+        return (s1 == s2) ? 0 : (s1 == NULL ? -1 : 1);
     do {
         wchar_t c1 = *s1++;
         wchar_t c2 = *s2++;
@@ -135,7 +137,7 @@ SND_FORCE_INLINE int snd_wcsnicmp(const wchar_t *s1, const wchar_t *s2, size_t n
         if (c2 >= L'A' && c2 <= L'Z')
             c2 += (L'a' - L'A');
         if (c1 != c2)
-            return (int)(c1 - c2);
+            return ((int)c1 - (int)c2);
         if (c1 == L'\0')
             break;
     } while (--n);
@@ -197,8 +199,8 @@ SND_FORCE_INLINE void snd_ascii_to_wide(wchar_t *dest, size_t dest_size, const c
  * @param str Null-terminated or bounded ASCII decimal string.
  * @param max_len Maximum number of characters to inspect.
  * @param out_val Receives the parsed value.
- * @retval true If at least one valid digit was parsed without overflow.
- * @retval false If input is invalid, contains no digits, or overflows.
+ * @retval true If the entire inspected string up to `NUL` or @p max_len is a non-empty valid `uint32_t`.
+ * @retval false If input is NULL, empty, contains non-digit characters, or overflows.
  */
 SND_FORCE_INLINE bool snd_atou32_bounded(const char *str, size_t max_len, uint32_t *out_val) {
     if (!str || !out_val || max_len == 0)
@@ -210,7 +212,7 @@ SND_FORCE_INLINE bool snd_atou32_bounded(const char *str, size_t max_len, uint32
     for (size_t i = 0; i < max_len && str[i] != '\0'; i++) {
         char c = str[i];
         if (c < '0' || c > '9') {
-            break;
+            return false;
         }
 
         uint32_t digit = (uint32_t)(c - '0');

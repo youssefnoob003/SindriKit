@@ -1,5 +1,4 @@
 #include <sindri/injection/classic/engine.h>
-#include <sindri/primitives/status.h>
 
 snd_status_t snd_inj_classic_execute(snd_inj_ctx_t *ctx) {
     SND_CHECK_NULL(ctx, ctx->proc_api, ctx->proc_api->create_remote_thread);

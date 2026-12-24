@@ -26,7 +26,8 @@ snd_status_t snd_pe_get_import_descriptor(const snd_pe_parser_t *parser, DWORD i
         if (SND_ADD_OVERFLOWS_DWORD(parser->imports_rva, parser->import_size)) {
             return SND_ERR(SND_STATUS_IMPORT_DESCRIPTOR_OVERFLOW);
         }
-        if (desc_rva + sizeof(SND_IMAGE_IMPORT_DESCRIPTOR) > parser->imports_rva + parser->import_size) {
+        if (SND_ADD_OVERFLOWS_DWORD(desc_rva, (DWORD)sizeof(SND_IMAGE_IMPORT_DESCRIPTOR)) ||
+            SND_RANGE_EXCEEDS(offset, sizeof(SND_IMAGE_IMPORT_DESCRIPTOR), (SIZE_T)parser->import_size)) {
             return SND_OK;
         }
     }
@@ -122,8 +123,6 @@ snd_status_t snd_pe_get_import_thunk(const snd_pe_parser_t *parser, const SND_IM
             (PSND_IMAGE_IMPORT_BY_NAME)snd_pe_rva_to_ptr(parser, (DWORD)thunk_val, sizeof(SND_IMAGE_IMPORT_BY_NAME));
 
         if (!func) {
-            if (desc->u.OriginalFirstThunk == 0)
-                return SND_OK;
             return SND_ERR(SND_STATUS_IMPORT_THUNK_INVALID);
         }
 

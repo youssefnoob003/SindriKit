@@ -115,9 +115,7 @@ For `--sys`, `unified_backend_init` maps a clean `ntdll` from KnownDlls (no disk
 | `pocs/src/backend.c` | `unified_backend_init` (table binding + `--sys` bootstrap) and `apply_syscall_style` |
 | `pocs/src/cmd_load_pe.c` | `unified load pe` |
 | `pocs/src/cmd_load_coff.c` | `unified load coff` |
-| `pocs/src/cmd_inject_classic.c` | `unified inject classic {shell,pe,coff}` |
-| `pocs/src/cmd_inject_apc.c` | `unified inject apc {shell,pe,coff}` |
-| `pocs/src/cmd_inject_hijack.c` | `unified inject hijack {shell,pe,coff}` |
+| `pocs/src/cmd_inject.c` | `unified inject {classic,apc,hijack} {shell,pe,coff}` |
 | `pocs/src/cmd_hg.c` | `unified hg` |
 
 The command layer never reimplements library logic; it only parses flags and composes public APIs.

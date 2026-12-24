@@ -21,6 +21,7 @@ typedef struct {
     LPVOID local_base;
     LPVOID execution_base;
     SIZE_T allocated_size;
+    LPVOID metadata_base;
 
     LPVOID *section_map;
     LPVOID *symbol_map;
@@ -34,7 +35,6 @@ SND_SHUFFLE_END
 typedef enum {
     SND_COFF_STAGE_UNINITIALIZED = 0,
     SND_COFF_STAGE_PARSED,
-    SND_COFF_STAGE_MEM_ALLOCATED,
     SND_COFF_STAGE_SECTIONS_MAPPED,
     SND_COFF_STAGE_SYMBOLS_RESOLVED,
     SND_COFF_STAGE_RELOCATED,
@@ -54,8 +54,6 @@ SND_FORCE_INLINE const char *snd_ldr_coff_stage_to_string(snd_ldr_coff_stage_t s
         return "UNINITIALIZED";
     case SND_COFF_STAGE_PARSED:
         return "PARSED";
-    case SND_COFF_STAGE_MEM_ALLOCATED:
-        return "MEM_ALLOCATED";
     case SND_COFF_STAGE_SECTIONS_MAPPED:
         return "SECTIONS_MAPPED";
     case SND_COFF_STAGE_SYMBOLS_RESOLVED:
@@ -141,7 +139,7 @@ snd_status_t snd_ldr_coff_resolve_symbols(snd_ldr_coff_ctx_t *ctx);
  * resolved address.
  * @retval SND_STATUS_COFF_LOADER_RELOC_OUT_OF_RANGE If a relocation target is
  * outside the mapped section.
- * @retval SND_STATUS_RELOCATION_UNKNOWN_TYPE If the relocation type is unknown.
+ * @retval SND_STATUS_COFF_RELOCATION_TYPE_UNSUPPORTED If the relocation type is unknown.
  * @retval Any error returned by `snd_coff_get_relocations`,
  * `snd_coff_get_relocation_patch_size`, or
  * `snd_memory_api_t::protect`.

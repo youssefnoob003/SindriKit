@@ -9,14 +9,12 @@
  * and live in windows/image.h.
  */
 
-/* Machine types */
-#define SND_IMAGE_FILE_MACHINE_I386  0x014c
-#define SND_IMAGE_FILE_MACHINE_AMD64 0x8664
-
 /* Symbol constants */
 #define SND_IMAGE_SYM_UNDEFINED 0
 
-/* Section flags used by COFF relocations */
+/* Section flags used by COFF */
+#define SND_IMAGE_SCN_LNK_INFO        0x00000200
+#define SND_IMAGE_SCN_LNK_REMOVE      0x00000800
 #define SND_IMAGE_SCN_LNK_NRELOC_OVFL 0x01000000
 
 /* AMD64 relocation types */

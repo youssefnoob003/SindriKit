@@ -14,10 +14,14 @@
 PUBLIC snd_syscall_indirect_invoke_asm
 
 ; snd_syscall_indirect_invoke_asm(SND_SYSCALL_ARGS* args)
-snd_syscall_indirect_invoke_asm PROC
+snd_syscall_indirect_invoke_asm PROC FRAME
     push rbp
+    .PUSHREG rbp
     mov rbp, rsp
-    sub rsp, 88
+    .SETFRAME rbp, 0
+    sub rsp, 96
+    .ALLOCSTACK 96
+    .ENDPROLOG
 
     ; RCX points to SND_SYSCALL_ARGS struct
 

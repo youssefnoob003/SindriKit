@@ -29,9 +29,9 @@ SND_BEGIN_EXTERN_C
 #define SND_KUSER_SHARED_DATA_SYSTEM_TIME 0x7FFE0014
 
 /**
- * @brief Maximum character capacity of an NT `UNICODE_STRING` buffer.
+ * @brief Maximum character length (excluding NUL) safely representable in a `UNICODE_STRING`.
  */
-#define SND_UNICODE_STRING_MAX_CHARS 32768
+#define SND_UNICODE_STRING_MAX_CHARS 32766
 #define SND_SECTION_MAP_READ         0x0004
 
 /**
@@ -64,14 +64,15 @@ typedef struct _SND_OBJECT_ATTRIBUTES {
  * @brief Initializes an SND_OBJECT_ATTRIBUTES structure.
  */
 #define SND_InitializeObjectAttributes(p, n, a, r, s)                                                                  \
-    {                                                                                                                  \
-        (p)->Length                   = sizeof(SND_OBJECT_ATTRIBUTES);                                                 \
-        (p)->RootDirectory            = r;                                                                             \
-        (p)->Attributes               = a;                                                                             \
-        (p)->ObjectName               = n;                                                                             \
-        (p)->SecurityDescriptor       = s;                                                                             \
-        (p)->SecurityQualityOfService = NULL;                                                                          \
-    }
+    do {                                                                                                               \
+        SND_OBJECT_ATTRIBUTES *_snd_oa = (p);                                                                          \
+        _snd_oa->Length                = sizeof(SND_OBJECT_ATTRIBUTES);                                                \
+        _snd_oa->RootDirectory         = (r);                                                                          \
+        _snd_oa->Attributes            = (a);                                                                          \
+        _snd_oa->ObjectName            = (n);                                                                          \
+        _snd_oa->SecurityDescriptor    = (s);                                                                          \
+        _snd_oa->SecurityQualityOfService = NULL;                                                                      \
+    } while (0)
 
 /**
  * @brief Client ID structure.
@@ -86,9 +87,12 @@ typedef struct _SND_CLIENT_ID {
  */
 SND_FORCE_INLINE void snd_init_unicode_string(SND_UNICODE_STRING *us, const wchar_t *buf, size_t char_count) {
     if (us) {
+        if (char_count > SND_UNICODE_STRING_MAX_CHARS) {
+            char_count = SND_UNICODE_STRING_MAX_CHARS;
+        }
         us->Buffer        = (wchar_t *)buf;
         us->Length        = (USHORT)(char_count * sizeof(wchar_t));
-        us->MaximumLength = us->Length + sizeof(wchar_t);
+        us->MaximumLength = us->Length + (USHORT)sizeof(wchar_t);
     }
 }
 

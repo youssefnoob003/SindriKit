@@ -19,10 +19,19 @@ class Colors:
     BLUE = "\033[94m"
     RESET = "\033[0m"
 
-# Exit codes Windows returns for STATUS_ACCESS_VIOLATION.
+# Exit codes Windows returns for fatal NTSTATUS exceptions.
 EXIT_ACCESS_VIOLATION = 3221225477
 EXIT_ACCESS_VIOLATION_ALT = -1073741819
-CRASH_CODES = {EXIT_ACCESS_VIOLATION, EXIT_ACCESS_VIOLATION_ALT}
+_FATAL_NTSTATUS_CODES = (
+    0xC0000005,  # STATUS_ACCESS_VIOLATION
+    0xC0000006,  # STATUS_IN_PAGE_ERROR
+    0xC000001D,  # STATUS_ILLEGAL_INSTRUCTION
+    0xC0000094,  # STATUS_INTEGER_DIVIDE_BY_ZERO
+    0xC0000096,  # STATUS_PRIVILEGED_INSTRUCTION
+    0xC00000FD,  # STATUS_STACK_OVERFLOW
+    0xC0000409,  # STATUS_STACK_BUFFER_OVERRUN
+)
+CRASH_CODES = {code for status in _FATAL_NTSTATUS_CODES for code in (status, status - (1 << 32))}
 
 # Marker `unified` emits through snd_status_print when a load fails.
 REJECT_MARKER = "[ERR]"
@@ -76,9 +85,7 @@ def evaluate_test(
             return False, f"expected rejection marker {tc.expect_reject!r} in the output", None
         if returncode == 0:
             return False, "expected a non-zero exit, got 0 (hostile input was accepted?)", None
-        return True, None, None
-
-    if tc.expect_returncode is not None:
+    elif tc.expect_returncode is not None:
         if returncode != tc.expect_returncode:
             return False, f"expected return code {tc.expect_returncode}, got {returncode}", None
     else:

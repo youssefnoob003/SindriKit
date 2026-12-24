@@ -49,7 +49,7 @@ const char *snd_status_to_string(snd_status_t status) {
         return snd_context_machines_status_to_string(status.code);
 
     default:
-        return "Unkown Facilty";
+        return "Unknown Facility";
     }
 #else
     (void)status;

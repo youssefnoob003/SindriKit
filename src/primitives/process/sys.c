@@ -1,3 +1,5 @@
+#include "nt_common.h"
+
 #include <sindri/common/memory.h>
 #include <sindri/common/string.h>
 #include <sindri/internal/nt/base.h>
@@ -76,55 +78,13 @@ static snd_status_t WINAPI sys_create_process_params(const void *win32_path_unic
 
     unsigned char *cursor = SND_PTR_ADD(params_base, header_size);
 
-    params->ImagePathName.Length        = win32_path->Length;
-    params->ImagePathName.MaximumLength = win32_path->MaximumLength;
-    params->ImagePathName.Buffer        = (PWSTR)cursor;
-    if (win32_path->Buffer && win32_path->Length > 0) {
-        snd_memcpy(cursor, win32_path->Buffer, win32_path->Length);
-    }
-    cursor = SND_PTR_ADD(cursor, SND_ALIGN_UP(win32_path->MaximumLength, 8));
-
-    params->CommandLine.Length        = u_cmd.Length;
-    params->CommandLine.MaximumLength = u_cmd.MaximumLength;
-    params->CommandLine.Buffer        = (PWSTR)cursor;
-    if (u_cmd.Buffer && u_cmd.Length > 0) {
-        snd_memcpy(cursor, u_cmd.Buffer, u_cmd.Length);
-    }
-    cursor = SND_PTR_ADD(cursor, SND_ALIGN_UP(u_cmd.MaximumLength, 8));
-
-    params->CurrentDirectory.Handle                = NULL;
-    params->CurrentDirectory.DosPath.Length        = parent_params->CurrentDirectory.DosPath.Length;
-    params->CurrentDirectory.DosPath.MaximumLength = parent_params->CurrentDirectory.DosPath.MaximumLength;
-    params->CurrentDirectory.DosPath.Buffer        = (PWSTR)cursor;
-    if (parent_params->CurrentDirectory.DosPath.Buffer && parent_params->CurrentDirectory.DosPath.Length > 0) {
-        snd_memcpy(cursor, parent_params->CurrentDirectory.DosPath.Buffer,
-                   parent_params->CurrentDirectory.DosPath.Length);
-    }
-    cursor = SND_PTR_ADD(cursor, SND_ALIGN_UP(parent_params->CurrentDirectory.DosPath.MaximumLength, 8));
-
-    params->DllPath.Length        = parent_params->DllPath.Length;
-    params->DllPath.MaximumLength = parent_params->DllPath.MaximumLength;
-    params->DllPath.Buffer        = (PWSTR)cursor;
-    if (parent_params->DllPath.Buffer && parent_params->DllPath.Length > 0) {
-        snd_memcpy(cursor, parent_params->DllPath.Buffer, parent_params->DllPath.Length);
-    }
-    cursor = SND_PTR_ADD(cursor, SND_ALIGN_UP(parent_params->DllPath.MaximumLength, 8));
-
-    params->DesktopInfo.Length        = parent_params->DesktopInfo.Length;
-    params->DesktopInfo.MaximumLength = parent_params->DesktopInfo.MaximumLength;
-    params->DesktopInfo.Buffer        = (PWSTR)cursor;
-    if (parent_params->DesktopInfo.Buffer && parent_params->DesktopInfo.Length > 0) {
-        snd_memcpy(cursor, parent_params->DesktopInfo.Buffer, parent_params->DesktopInfo.Length);
-    }
-    cursor = SND_PTR_ADD(cursor, SND_ALIGN_UP(parent_params->DesktopInfo.MaximumLength, 8));
-
-    params->WindowTitle.Length        = parent_params->WindowTitle.Length;
-    params->WindowTitle.MaximumLength = parent_params->WindowTitle.MaximumLength;
-    params->WindowTitle.Buffer        = (PWSTR)cursor;
-    if (parent_params->WindowTitle.Buffer && parent_params->WindowTitle.Length > 0) {
-        snd_memcpy(cursor, parent_params->WindowTitle.Buffer, parent_params->WindowTitle.Length);
-    }
-    cursor = SND_PTR_ADD(cursor, SND_ALIGN_UP(parent_params->WindowTitle.MaximumLength, 8));
+    snd_nt_process_append_unicode(&cursor, &params->ImagePathName, win32_path);
+    snd_nt_process_append_unicode(&cursor, &params->CommandLine, &u_cmd);
+    params->CurrentDirectory.Handle = NULL;
+    snd_nt_process_append_unicode(&cursor, &params->CurrentDirectory.DosPath, &parent_params->CurrentDirectory.DosPath);
+    snd_nt_process_append_unicode(&cursor, &params->DllPath, &parent_params->DllPath);
+    snd_nt_process_append_unicode(&cursor, &params->DesktopInfo, &parent_params->DesktopInfo);
+    snd_nt_process_append_unicode(&cursor, &params->WindowTitle, &parent_params->WindowTitle);
 
     if (env_bytes > 0 && env) {
         params->Environment = cursor;
@@ -142,35 +102,18 @@ static snd_status_t WINAPI sys_create_process(const snd_process_api_t *api, cons
     *out_process = NULL;
     *out_thread  = NULL;
 
-    SND_UNICODE_STRING u_win32_path = {0};
-    snd_init_unicode_string(&u_win32_path, image_path, snd_wcsnlen(image_path, SND_UNICODE_STRING_MAX_CHARS));
-
-    wchar_t nt_path[SND_MAX_PATH] = {0};
-    if (!snd_nt_build_dos_path_w(image_path, nt_path, SND_MAX_PATH)) {
-        return SND_ERR(SND_STATUS_FILE_INVALID_PATH);
-    }
-
-    SND_UNICODE_STRING u_nt_path = {0};
-    snd_init_unicode_string(&u_nt_path, nt_path, snd_wcsnlen(nt_path, SND_UNICODE_STRING_MAX_CHARS));
+    wchar_t               nt_path[SND_MAX_PATH] = {0};
+    SND_UNICODE_STRING    u_win32_path          = {0};
+    SND_UNICODE_STRING    u_nt_path             = {0};
+    SND_PS_CREATE_INFO    create_info;
+    SND_PS_ATTRIBUTE_LIST attr_list;
+    SND_TRY(snd_nt_process_prepare_launch(image_path, nt_path, SND_MAX_PATH, &u_win32_path, &u_nt_path, &create_info,
+                                          &attr_list));
 
     PVOID process_params = NULL;
     if (api && api->create_process_params) {
         SND_TRY(api->create_process_params(&u_win32_path, command_line, &process_params));
     }
-
-    SND_PS_CREATE_INFO create_info;
-    snd_memzero(&create_info, sizeof(create_info));
-    create_info.Size                                          = sizeof(SND_PS_CREATE_INFO);
-    create_info.State                                         = SND_PS_CREATE_INITIAL_STATE;
-    create_info.StateUnion.InitState.InitFlagsUnion.InitFlags = 0;
-
-    SND_PS_ATTRIBUTE_LIST attr_list;
-    snd_memzero(&attr_list, sizeof(attr_list));
-    attr_list.TotalLength                    = sizeof(SND_PS_ATTRIBUTE_LIST);
-    attr_list.Attributes[0].Attribute        = SND_PS_ATTRIBUTE_IMAGE_NAME;
-    attr_list.Attributes[0].Size             = u_nt_path.Length;
-    attr_list.Attributes[0].ValueUnion.Value = (ULONG_PTR)u_nt_path.Buffer;
-    attr_list.Attributes[0].ReturnLength     = NULL;
 
     snd_syscall_args_t args = {.arg1  = out_process,
                                .arg2  = out_thread,

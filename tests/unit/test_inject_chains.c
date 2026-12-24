@@ -795,7 +795,8 @@ static void test_prepare_coff_rejects_invalid_entry_section(void) {
 
     SND_CHECK_STATUS(snd_inj_classic_coff(&ldr, &inj, "go", NULL, 0), SND_STATUS_COFF_LOADER_ENTRY_POINT_INVALID);
     CHECK(inj.stage == SND_INJ_STAGE_UNINITIALIZED);
-    CHECK(log_has("free_remote"));
+    CHECK(!log_has("open_process"));
+    CHECK(!log_has("alloc_remote"));
 
     snd_inj_cleanup(&inj);
     snd_ldr_coff_free_mapped_image(&ldr);
@@ -866,12 +867,45 @@ static void test_coff_local_execute_guards(void) {
     snd_test_coff_free(&obj);
 }
 
+static void test_open_target_rejects_zero_pid(void) {
+    snd_inj_ctx_t ctx;
+    snd_buffer_t  payload;
+    fake_reset();
+    init_ctx(&ctx, &payload, &g_fake_proc, NULL);
+    ctx.target_pid = 0;
+
+    SND_CHECK_STATUS(snd_inj_open_target(&ctx), SND_STATUS_INVALID_PARAMETERS_COMBINATION);
+    CHECK(!log_has("open_process"));
+    CHECK(ctx.stage == SND_INJ_STAGE_UNINITIALIZED);
+}
+
+static void test_cleanup_executed_does_not_terminate_owned_target(void) {
+    snd_inj_ctx_t ctx;
+    snd_buffer_t  payload;
+    fake_reset();
+    init_ctx(&ctx, &payload, &g_fake_proc, &g_fake_thread);
+    ctx.target_process      = FAKE_PROC;
+    ctx.remote_base         = FAKE_BASE;
+    ctx.owns_target_process = TRUE;
+    ctx.stage               = SND_INJ_STAGE_EXECUTED;
+
+    snd_inj_cleanup(&ctx);
+    CHECK(!log_has("terminate_process"));
+    CHECK(!log_has("free_remote"));
+    CHECK(log_has("close_handle"));
+    CHECK(ctx.target_process == NULL);
+    CHECK(ctx.stage == SND_INJ_STAGE_UNINITIALIZED);
+}
+
 void snd_test_register_inject_chains(void) {
     snd_test_register("inject chains: classic sequence", test_classic_shell_sequence);
     snd_test_register("inject chains: classic stage guard", test_classic_shell_stage_guard);
     snd_test_register("inject chains: classic error propagation", test_classic_shell_error_propagation);
     snd_test_register("inject chains: classic null table", test_classic_null_table);
     snd_test_register("inject common: staging sequence", test_common_staging_sequence);
+    snd_test_register("inject common: open target rejects zero pid", test_open_target_rejects_zero_pid);
+    snd_test_register("inject common: cleanup executed keeps target",
+                      test_cleanup_executed_does_not_terminate_owned_target);
     snd_test_register("inject chains: PE per-section protections", test_prepare_pe_per_section_protections);
     snd_test_register("inject chains: PE rejects missing entry", test_prepare_pe_rejects_missing_entry_point);
     snd_test_register("inject chains: COFF per-section protections", test_prepare_coff_per_section_protections);

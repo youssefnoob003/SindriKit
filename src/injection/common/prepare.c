@@ -42,6 +42,7 @@ snd_status_t snd_inj_prepare_pe(snd_ldr_pe_ctx_t *ldr_ctx, snd_inj_ctx_t *inj_ct
                            snd_inj_stage_to_string(inj_ctx->stage));
     }
 
+    ldr_ctx->stage = SND_STAGE_UNINITIALIZED;
     SND_INJ_TRY(inj_ctx, snd_pe_parse(ldr_ctx->raw_source, FALSE, &ldr_ctx->pe));
     ldr_ctx->stage = SND_STAGE_PARSED;
 
@@ -122,6 +123,10 @@ snd_status_t snd_inj_prepare_coff(snd_ldr_coff_ctx_t *ldr_ctx, snd_inj_ctx_t *in
     SND_INJ_TRY_WITH_CLEANUP(inj_ctx, snd_ldr_coff_free_mapped_image(ldr_ctx),
                              snd_ldr_coff_allocate_and_copy_sections(ldr_ctx));
 
+    SIZE_T ep_offset = 0;
+    SND_INJ_TRY_WITH_CLEANUP(inj_ctx, snd_ldr_coff_free_mapped_image(ldr_ctx),
+                             snd_ldr_coff_resolve_entry_offset(ldr_ctx, entry_point, &ep_offset));
+
     SIZE_T args_size = (SIZE_T)arg_len;
     if (SND_ADD_OVERFLOWS_SIZET(ldr_ctx->target.allocated_size, args_size)) {
         snd_status_t status = SND_ERR(SND_STATUS_INVALID_PARAMETERS_COMBINATION);
@@ -165,10 +170,6 @@ snd_status_t snd_inj_prepare_coff(snd_ldr_coff_ctx_t *ldr_ctx, snd_inj_ctx_t *in
     snd_inj_coff_protect_plan_t protect_plan = {.ldr_ctx = ldr_ctx, .args_size = args_size};
     SND_INJ_TRY_WITH_CLEANUP(inj_ctx, snd_ldr_coff_free_mapped_image(ldr_ctx),
                              snd_inj_set_protections_with_plan(inj_ctx, coff_remote_protect_plan, &protect_plan));
-
-    SIZE_T ep_offset = 0;
-    SND_INJ_TRY_WITH_CLEANUP(inj_ctx, snd_ldr_coff_free_mapped_image(ldr_ctx),
-                             snd_ldr_coff_resolve_entry_offset(ldr_ctx, entry_point, &ep_offset));
 
     inj_ctx->remote_entry_point = SND_PTR_ADD(inj_ctx->remote_base, ep_offset);
     return SND_OK;

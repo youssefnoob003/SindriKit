@@ -70,9 +70,7 @@ Loader contexts are **per-technique** (`snd_ldr_pe_ctx_t` today).
 
 | PoC | Chain | Profile |
 |---|---|---|
-| `pocs/src/cmd_inject_classic.c` | `snd_inj_classic_*` | `--win`, `--nt`, or `--sys` backend |
-| `pocs/src/cmd_inject_apc.c` | `snd_inj_apc_*` | Early-bird APC command |
-| `pocs/src/cmd_inject_hijack.c` | `snd_inj_hijack_*` | Thread-hijack command |
+| `pocs/src/cmd_inject.c` | `snd_inj_classic_*`, `snd_inj_apc_*`, `snd_inj_hijack_*` | Unified `inject` command (`classic`, `apc`, `hijack`) |
 
 ## Table of Contents
 

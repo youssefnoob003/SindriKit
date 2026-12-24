@@ -70,10 +70,14 @@ err_cleanup:
 snd_status_t snd_ldr_pe_execute_image(snd_ldr_pe_ctx_t *ctx) {
     SND_CHECK_NULL(ctx);
 
-    if (ctx->stage < SND_STAGE_READY_FOR_EXECUTION) {
+    if (ctx->stage != SND_STAGE_READY_FOR_EXECUTION) {
         return SND_ERR_CTX(SND_STATUS_INVALID_STAGE, "Sequence error: Expected stage %s, got %s.",
                            snd_ldr_pe_stage_to_string(SND_STAGE_READY_FOR_EXECUTION),
                            snd_ldr_pe_stage_to_string(ctx->stage));
+    }
+
+    if (!SND_IS_ARCH_COMPATIBLE(ctx->pe.is_64bit)) {
+        return SND_ERR(SND_STATUS_ARCH_MISMATCH);
     }
 
     if (ctx->target.local_base != ctx->target.execution_base) {
@@ -82,9 +86,13 @@ snd_status_t snd_ldr_pe_execute_image(snd_ldr_pe_ctx_t *ctx) {
                            ctx->target.execution_base);
     }
 
+    void *entry_point = ctx->target.entry_point;
+    if (!ctx->pe.is_dll && entry_point == NULL) {
+        return SND_ERR(SND_STATUS_IMAGE_ENTRY_POINT_MISSING);
+    }
+
     snd_ldr_pe_execute_tls_callbacks(ctx, SND_DLL_PROCESS_ATTACH);
 
-    void *entry_point = ctx->target.entry_point;
     if (ctx->pe.is_dll) {
         if (entry_point == NULL) {
             ctx->stage = SND_STAGE_EXECUTED;
@@ -101,10 +109,6 @@ snd_status_t snd_ldr_pe_execute_image(snd_ldr_pe_ctx_t *ctx) {
         ctx->stage = SND_STAGE_EXECUTED;
         SND_DEBUG_PRINT("[+] DLL initialized successfully.\n");
         return SND_OK;
-    }
-
-    if (entry_point == NULL) {
-        return SND_ERR(SND_STATUS_IMAGE_ENTRY_POINT_MISSING);
     }
 
     SND_DEBUG_PRINT("[!] Jumping to EXE Entry Point at 0x%p...\n", entry_point);

@@ -15,6 +15,7 @@ snd_status_t snd_inj_classic_shell(snd_inj_ctx_t *ctx) {
 }
 
 snd_status_t snd_inj_classic_pe(snd_ldr_pe_ctx_t *ldr_ctx, snd_inj_ctx_t *inj_ctx) {
+    SND_CHECK_NULL(ldr_ctx, inj_ctx);
     SND_INJ_TRY(inj_ctx, snd_inj_prepare_pe(ldr_ctx, inj_ctx, SND_INJ_TARGET_EXISTING));
     SND_INJ_TRY_WITH_CLEANUP(inj_ctx, snd_ldr_pe_free_mapped_image(ldr_ctx), snd_inj_classic_execute(inj_ctx));
     return SND_OK;
@@ -22,6 +23,7 @@ snd_status_t snd_inj_classic_pe(snd_ldr_pe_ctx_t *ldr_ctx, snd_inj_ctx_t *inj_ct
 
 snd_status_t snd_inj_classic_coff(snd_ldr_coff_ctx_t *ldr_ctx, snd_inj_ctx_t *inj_ctx, const char *entry_point,
                                   void *args, int arg_len) {
+    SND_CHECK_NULL(ldr_ctx, inj_ctx);
     SND_INJ_TRY(inj_ctx, snd_inj_prepare_coff(ldr_ctx, inj_ctx, SND_INJ_TARGET_EXISTING, entry_point, args, arg_len));
     SND_INJ_TRY_WITH_CLEANUP(inj_ctx, snd_ldr_coff_free_mapped_image(ldr_ctx), snd_inj_classic_execute(inj_ctx));
     return SND_OK;

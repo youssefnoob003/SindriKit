@@ -1,3 +1,4 @@
+#include <sindri/common/debug.h>
 #include <sindri/status.h>
 
 const char *snd_file_status_to_string(int code) {
@@ -18,7 +19,7 @@ const char *snd_file_status_to_string(int code) {
     case SND_STATUS_FILE_ALLOC_FAILED:
         return "Allocation failed for file loading";
     default:
-        return "Unkown error code";
+        return "Unknown error code";
     }
 #else
     (void)code;

@@ -14,7 +14,9 @@
  * @{
  */
 #define SND_EFLAGS_RESERVED1 0x00000002UL /* bit 1 is always 1 on x86/x64 */
+#define SND_EFLAGS_TF        0x00000100UL /* trap flag (single-step)       */
 #define SND_EFLAGS_IF        0x00000200UL /* interrupt enable              */
+#define SND_EFLAGS_DF        0x00000400UL /* direction flag                */
 /** @} */
 
 #if defined(_WIN64)
@@ -170,7 +172,7 @@ SND_FORCE_INLINE void snd_context_to_portable(const void *native, SND_THREAD_REG
 /**
  * @brief Writes the projected registers into a native CONTEXT buffer.
  * @param in     Portable projection to apply.
- * @param native Pointer to a zero-initialized native context buffer.
+ * @param native Pointer to a live-captured native context buffer.
  */
 SND_FORCE_INLINE void snd_context_from_portable(const SND_THREAD_REGISTERS *in, void *native) {
     *(ULONG_PTR *)SND_PTR_ADD(native, SND_CTX_OFF_IP) = in->ip;

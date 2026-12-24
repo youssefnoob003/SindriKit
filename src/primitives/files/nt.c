@@ -1,6 +1,6 @@
-#include <sindri/common/string.h>
+#include "nt_common.h"
+
 #include <sindri/internal/nt/api.h>
-#include <sindri/internal/nt/file.h>
 #include <sindri/parsers/env/ntdll.h>
 #include <sindri/primitives/files.h>
 #include <sindri/primitives/memory.h>
@@ -32,16 +32,10 @@ static snd_status_t nt_close_file(HANDLE file) {
 static snd_status_t WINAPI nt_load(const char *path, snd_buffer_t *out_buf) {
     SND_CHECK_NULL(path, out_buf);
 
-    wchar_t wide_path[SND_MAX_PATH] = {0};
-    if (!snd_nt_build_dos_path_a(path, wide_path, SND_MAX_PATH)) {
-        return SND_ERR(SND_STATUS_FILE_INVALID_PATH);
-    }
-
-    SND_UNICODE_STRING name = {0};
-    snd_init_unicode_string(&name, wide_path, snd_wcsnlen(wide_path, SND_MAX_PATH));
-
-    SND_OBJECT_ATTRIBUTES attributes = {0};
-    SND_InitializeObjectAttributes(&attributes, &name, SND_OBJ_CASE_INSENSITIVE, NULL, NULL);
+    wchar_t               wide_path[SND_MAX_PATH] = {0};
+    SND_UNICODE_STRING    name                    = {0};
+    SND_OBJECT_ATTRIBUTES attributes              = {0};
+    SND_TRY(snd_nt_files_prepare_attrs(path, wide_path, SND_MAX_PATH, &name, &attributes));
 
     FARPROC create_address = NULL;
     SND_TRY(nt_resolve(SND_HASH_NTCREATEFILE, &create_address));
@@ -65,13 +59,12 @@ static snd_status_t WINAPI nt_load(const char *path, snd_buffer_t *out_buf) {
     SND_FILE_STANDARD_INFORMATION info = {0};
     nt_status = ((SND_NtQueryInformationFile_t)query_address)(file, &io, &info, sizeof(info),
                                                               SND_FILE_STANDARD_INFORMATION_CLASS);
-    if (SND_NT_FAILURE(nt_status) || info.EndOfFile.QuadPart <= 0 ||
-        (ULONGLONG)info.EndOfFile.QuadPart > SND_MAX_DWORD) {
+    SIZE_T size = 0;
+    status      = snd_nt_files_validate_size(nt_status, &info, &size);
+    if (SND_FAILED(status)) {
         (void)nt_close_file(file);
-        return SND_ERR_NT(SND_STATUS_FILE_SIZE_QUERY_FAILED, nt_status);
+        return status;
     }
-
-    SIZE_T size = (SIZE_T)info.EndOfFile.QuadPart;
     PVOID  data = NULL;
     status      = snd_mem_nt.alloc(NULL, size, SND_MEM_COMMIT | SND_MEM_RESERVE, SND_PAGE_READWRITE, &data);
     if (SND_FAILED(status)) {

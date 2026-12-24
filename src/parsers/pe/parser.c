@@ -68,12 +68,24 @@ snd_status_t snd_pe_parse(const snd_buffer_t *source, BOOL is_mapped, snd_pe_par
                            "OptionalHeader.Magic 0x%04X not PE32 (0x010B) or PE32+ (0x020B)", optional_magic);
     }
 
+    WORD expected_machine = parser->is_64bit ? SND_IMAGE_FILE_MACHINE_AMD64 : SND_IMAGE_FILE_MACHINE_I386;
+    if (nt_chk->FileHeader.Machine != expected_machine) {
+        return SND_ERR_CTX(SND_STATUS_PE_MACHINE_UNSUPPORTED,
+                           "FileHeader.Machine 0x%04X does not match OptionalHeader architecture (expected 0x%04X)",
+                           nt_chk->FileHeader.Machine, expected_machine);
+    }
+
     parser->is_dll         = (SND_PE_GET_NT_FIELD(parser, FileHeader.Characteristics) & SND_IMAGE_FILE_DLL) != 0;
     parser->sections_count = SND_PE_GET_NT_FIELD(parser, FileHeader.NumberOfSections);
 
     SIZE_T fixed_headers_size = offsetof(SND_IMAGE_NT_HEADERS32, OptionalHeader);
     WORD   opt_header_size    = SND_PE_GET_NT_FIELD(parser, FileHeader.SizeOfOptionalHeader);
-    SIZE_T total_header_size  = fixed_headers_size + opt_header_size;
+    if (opt_header_size < (required_nt_size - fixed_headers_size)) {
+        return SND_ERR_CTX(SND_STATUS_HEADER_NT_TRUNCATED,
+                           "SizeOfOptionalHeader (%u) smaller than required header prefix (%zu)", opt_header_size,
+                           required_nt_size - fixed_headers_size);
+    }
+    SIZE_T total_header_size = fixed_headers_size + opt_header_size;
 
     if (parser->is_mapped && parser->source.size == SND_SYS_DLL_SIZE_DEFAULT) {
         SIZE_T image_size = SND_PE_GET_NT_FIELD(parser, OptionalHeader.SizeOfImage);
@@ -83,15 +95,24 @@ snd_status_t snd_pe_parse(const snd_buffer_t *source, BOOL is_mapped, snd_pe_par
     }
 
     if (SND_RANGE_EXCEEDS(parser->lfanew, total_header_size, parser->source.size)) {
-        parser->sections_count = 0;
-        parser->section_head   = NULL;
-    } else {
-        SIZE_T section_table_off = parser->lfanew + total_header_size;
-        SIZE_T available_space   = parser->source.size - section_table_off;
-        DWORD  max_sections      = (DWORD)(available_space / sizeof(SND_IMAGE_SECTION_HEADER));
+        return SND_ERR_CTX(SND_STATUS_HEADER_NT_TRUNCATED,
+                           "NT headers (e_lfanew 0x%zx + 0x%zx) exceed buffer size 0x%zx", parser->lfanew,
+                           total_header_size, parser->source.size);
+    }
 
-        if (parser->sections_count > max_sections) {
-            parser->sections_count = max_sections;
+    SIZE_T section_table_off = parser->lfanew + total_header_size;
+    if (parser->sections_count == 0) {
+        parser->section_head = NULL;
+    } else {
+        if (SND_MUL_OVERFLOWS_SIZET(parser->sections_count, sizeof(SND_IMAGE_SECTION_HEADER))) {
+            return SND_ERR_CTX(SND_STATUS_PE_SECTION_TABLE_TRUNCATED, "PE section count overflow: %u",
+                               parser->sections_count);
+        }
+        SIZE_T section_table_size = (SIZE_T)parser->sections_count * sizeof(SND_IMAGE_SECTION_HEADER);
+        if (SND_RANGE_EXCEEDS(section_table_off, section_table_size, parser->source.size)) {
+            return SND_ERR_CTX(SND_STATUS_PE_SECTION_TABLE_TRUNCATED,
+                               "PE section table (%u sections at 0x%zx) extends past buffer size 0x%zx",
+                               parser->sections_count, section_table_off, parser->source.size);
         }
         parser->section_head = (PSND_IMAGE_SECTION_HEADER)SND_PTR_ADD(parser->source.data, section_table_off);
     }

@@ -11,8 +11,6 @@ const char *snd_ldr_coff_status_to_string(int code) {
         return "Resolved COFF symbol address is NULL";
     case SND_STATUS_COFF_LOADER_RELOC_OUT_OF_RANGE:
         return "COFF relocation patch address out of section range";
-    case SND_STATUS_RELOCATION_UNKNOWN_TYPE:
-        return "Unknown or unsupported COFF relocation type";
     case SND_STATUS_COFF_LOADER_MAP_SIZE_OVERFLOW:
         return "COFF sections total mapping size exceeds maximum bounds";
     case SND_STATUS_COFF_LOADER_BSS_SIZE_OVERFLOW:

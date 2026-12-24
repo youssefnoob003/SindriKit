@@ -12,8 +12,8 @@
 SND_BEGIN_EXTERN_C
 
 #define SND_MAX_CTX_LEN  128
-#define SND_FAILED(x)    (x.code != SND_SUCCESS)
-#define SND_SUCCEEDED(x) (x.code == SND_SUCCESS)
+#define SND_FAILED(x)    ((x).code != SND_SUCCESS)
+#define SND_SUCCEEDED(x) ((x).code == SND_SUCCESS)
 
 typedef enum _SND_CORE_STATUS_CODE {
     SND_SUCCESS       = 0,
@@ -72,7 +72,7 @@ static inline snd_status_t _snd_make_err(snd_status_code_t code, int os_error, c
     return status;
 }
 
-static inline snd_status_t _snd_make_success() {
+static inline snd_status_t _snd_make_success(void) {
     snd_status_t status = {SND_SUCCESS, 0, NULL, 0, {0}};
 
     return status;
@@ -87,7 +87,7 @@ static inline snd_status_t _snd_make_success() {
 #define SND_ERR_NT_CTX(code, nt_status, ...) _snd_make_err(code, nt_status, __FILE__, __LINE__, __VA_ARGS__)
 #else
 
-static inline snd_status_t _snd_make_success() {
+static inline snd_status_t _snd_make_success(void) {
     snd_status_t status = {SND_SUCCESS, 0};
 
     return status;
@@ -117,17 +117,31 @@ static inline snd_status_t _snd_make_err(snd_status_code_t code, int os_error) {
     } while (0)
 
 #define SND_CHECK_NULL_2(p1, p2)                                                                                       \
-    SND_CHECK_NULL_1(p1);                                                                                              \
-    SND_CHECK_NULL_1(p2)
+    do {                                                                                                               \
+        SND_CHECK_NULL_1(p1);                                                                                          \
+        SND_CHECK_NULL_1(p2);                                                                                          \
+    } while (0)
 #define SND_CHECK_NULL_3(p1, p2, p3)                                                                                   \
-    SND_CHECK_NULL_2(p1, p2);                                                                                          \
-    SND_CHECK_NULL_1(p3)
+    do {                                                                                                               \
+        SND_CHECK_NULL_1(p1);                                                                                          \
+        SND_CHECK_NULL_1(p2);                                                                                          \
+        SND_CHECK_NULL_1(p3);                                                                                          \
+    } while (0)
 #define SND_CHECK_NULL_4(p1, p2, p3, p4)                                                                               \
-    SND_CHECK_NULL_3(p1, p2, p3);                                                                                      \
-    SND_CHECK_NULL_1(p4)
+    do {                                                                                                               \
+        SND_CHECK_NULL_1(p1);                                                                                          \
+        SND_CHECK_NULL_1(p2);                                                                                          \
+        SND_CHECK_NULL_1(p3);                                                                                          \
+        SND_CHECK_NULL_1(p4);                                                                                          \
+    } while (0)
 #define SND_CHECK_NULL_5(p1, p2, p3, p4, p5)                                                                           \
-    SND_CHECK_NULL_4(p1, p2, p3, p4);                                                                                  \
-    SND_CHECK_NULL_1(p5)
+    do {                                                                                                               \
+        SND_CHECK_NULL_1(p1);                                                                                          \
+        SND_CHECK_NULL_1(p2);                                                                                          \
+        SND_CHECK_NULL_1(p3);                                                                                          \
+        SND_CHECK_NULL_1(p4);                                                                                          \
+        SND_CHECK_NULL_1(p5);                                                                                          \
+    } while (0)
 
 #define SND_GET_CHECK_NULL_MACRO(_1, _2, _3, _4, _5, NAME, ...) NAME
 
@@ -179,8 +193,8 @@ const char *snd_context_machines_status_to_string(int code);
 const char *snd_status_to_string(snd_status_t status);
 
 /**
- * @brief Prints a status structure, including context if available, to stderr.
- * @param status The status object to print.
+ * @brief Prints a status structure, including context if available, via the configured debug sink.
+ * @param status The status object to print (`stderr` when `SND_USE_PRINTF=1`, `OutputDebugStringA` otherwise).
  */
 void snd_status_print(snd_status_t status);
 

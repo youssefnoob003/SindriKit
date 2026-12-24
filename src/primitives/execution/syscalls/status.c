@@ -15,8 +15,10 @@ const char *snd_syscall_status_to_string(int code) {
         return "Clean NTDLL image is not initialized in the environment";
     case SND_STATUS_SPOOF_GADGET_NOT_FOUND:
         return "Syscall spoofing gadget not found in loaded modules";
+    case SND_STATUS_SYSCALL_TABLE_OVERFLOW:
+        return "Sorted syscall export table capacity exceeded";
     default:
-        return "Unkown error code";
+        return "Unknown syscall status code";
     }
 #else
     (void)code;

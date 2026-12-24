@@ -19,7 +19,7 @@ import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-SCAN_ROOT_MD = ["README.md", "SECURITY.md", "CONTRIBUTING.md"]
+SCAN_ROOT_MD = ["README.md", "SECURITY.md", "CONTRIBUTING.md", "tests/README.md", "scripts/README.md"]
 CODE_DIRS = ["include", "src", "pocs", "tests"]
 CODE_EXTS = (".c", ".h", ".asm")
 
@@ -50,9 +50,13 @@ def iter_docs():
 
 def scan_code_identifiers():
     found = set()
-    roots = [os.path.join(REPO_ROOT, rel) for rel in CODE_DIRS]
-    roots.append(REPO_ROOT)
-    for base in roots:
+    root_cmake = os.path.join(REPO_ROOT, "CMakeLists.txt")
+    if os.path.exists(root_cmake):
+        with open(root_cmake, encoding="utf-8", errors="ignore") as fh:
+            found.update(IDENT_RE.findall(fh.read()))
+
+    for rel in CODE_DIRS:
+        base = os.path.join(REPO_ROOT, rel)
         for dirpath, _, files in os.walk(base):
             if f"{os.sep}.git" in dirpath:
                 continue
@@ -60,10 +64,10 @@ def scan_code_identifiers():
                 if not (f.endswith(CODE_EXTS) or f == "CMakeLists.txt"):
                     continue
                 try:
-                    text = open(os.path.join(dirpath, f), encoding="utf-8", errors="ignore").read()
+                    with open(os.path.join(dirpath, f), encoding="utf-8", errors="ignore") as fh:
+                        found.update(IDENT_RE.findall(fh.read()))
                 except OSError:
                     continue
-                found.update(IDENT_RE.findall(text))
     return found
 
 

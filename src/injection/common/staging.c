@@ -38,10 +38,10 @@ snd_status_t snd_inj_alloc_remote_size(snd_inj_ctx_t *ctx, SIZE_T size) {
     if (size == 0) {
         return SND_ERR_CTX(SND_STATUS_CORRUPTED_STAGE, "Remote allocation size is zero.");
     }
-    ctx->remote_size = size;
     SND_TRY(ctx->proc_api->alloc_remote(ctx->target_process, size, SND_MEM_COMMIT | SND_MEM_RESERVE, SND_PAGE_READWRITE,
                                         &ctx->remote_base));
-    ctx->stage = SND_INJ_STAGE_MEMORY_ALLOCATED;
+    ctx->remote_size = size;
+    ctx->stage       = SND_INJ_STAGE_MEMORY_ALLOCATED;
     return SND_OK;
 }
 

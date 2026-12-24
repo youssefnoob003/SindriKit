@@ -2,7 +2,7 @@
 #define SND_PARSERS_PE_STATUS_H
 
 #include <sindri/common/macros.h>
-#include <sindri/status.h>
+#include <sindri/status/facility.h>
 
 SND_BEGIN_EXTERN_C
 
@@ -48,6 +48,10 @@ typedef enum _SND_PE_PARSER_STATUS_CODE {
     SND_STATUS_RELOCATION_ENTRY_OVERFLOW,
     SND_STATUS_PE_RELOCATION_PATCH_OUT_OF_RANGE,
     SND_STATUS_PE_RELOCATION_TYPE_UNSUPPORTED,
+
+    // Additional Header / Layout Errors
+    SND_STATUS_PE_MACHINE_UNSUPPORTED,
+    SND_STATUS_PE_SECTION_TABLE_TRUNCATED,
 } snd_pe_parser_status_code_t;
 
 /**

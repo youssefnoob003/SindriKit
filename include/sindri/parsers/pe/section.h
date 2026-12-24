@@ -1,9 +1,12 @@
 #ifndef SND_PE_SECTION_UTILS_H
 #define SND_PE_SECTION_UTILS_H
 
+#include <sindri/common/macros.h>
 #include <sindri/internal/windows/pe.h>
 #include <sindri/parsers/pe/parser.h>
 #include <stddef.h>
+
+SND_BEGIN_EXTERN_C
 
 /**
  * @brief Maximum length of a PE section name, including null terminator.
@@ -42,5 +45,7 @@ SND_FORCE_INLINE DWORD snd_pe_section_loaded_size(const SND_IMAGE_SECTION_HEADER
     }
     return (s->Misc.VirtualSize != 0) ? s->Misc.VirtualSize : s->SizeOfRawData;
 }
+
+SND_END_EXTERN_C
 
 #endif // SND_PE_SECTION_UTILS_H

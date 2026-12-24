@@ -3,7 +3,7 @@
 
 #include <sindri/common/macros.h>
 #include <sindri/injection/common/context.h>
-#include <sindri/internal/windows/context.h>
+#include <sindri/primitives/thread.h>
 #include <sindri/status.h>
 
 SND_BEGIN_EXTERN_C
@@ -24,7 +24,8 @@ typedef struct {
  * @brief Paints a complete remote entry frame from intent.
  *
  * Pure function: no I/O. Places @p entry into `ip`, aligns `sp` from the live
- * context via the arch ABI policy, masks `rflags`, and wires arguments for
+ * context via the arch ABI policy (reserving 32-byte Win64 shadow space on x64),
+ * sanitizes `rflags` (clears `TF`/`DF`, sets `IF`/`RESERVED1`), and wires arguments for
  * the target ABI. On x64, arguments are placed in `cx`/`dx`; on x86, the
  * return address and arguments are placed in the returned stack frame.
  *

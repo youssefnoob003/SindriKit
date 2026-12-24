@@ -145,7 +145,7 @@ snd_status_t snd_ldr_pe_allocate_and_copy_image(snd_ldr_pe_ctx_t *ctx);
  * @retval SND_STATUS_RELOCATION_DIRECTORY_MISSING If relocations are required
  * but the relocation directory is absent.
  * @retval SND_STATUS_RELOCATION_DIRECTORY_STRIPPED If relocations are stripped.
- * @retval SND_STATUS_RELOCATION_TYPE_INVALID If a relocation type is unsupported.
+ * @retval SND_STATUS_PE_RELOCATION_TYPE_UNSUPPORTED If a relocation type is unsupported.
  * @retval Any error returned by `snd_pe_get_directory`,
  * `snd_pe_get_reloc_block`, or `snd_pe_get_reloc_entry`.
  */

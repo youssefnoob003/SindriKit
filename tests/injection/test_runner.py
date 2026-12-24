@@ -101,6 +101,7 @@ def _remove_marker(arch: str, retries: int = 50) -> bool:
 def run_inject_case(tc: TestCase, known_missing: Optional[set]) -> Optional[bool]:
     arch = next(a for a in ARCHES if f"({a})" in tc.name)
     marker = marker_path(arch)
+    orig_cmd = list(tc.cmd)
     spawned = {"proc": None}
 
     def pre_run() -> Optional[str]:
@@ -109,10 +110,10 @@ def run_inject_case(tc: TestCase, known_missing: Optional[set]) -> Optional[bool
         target = target_image(arch)
         if not os.path.exists(target):
             return f"target image missing (run 'build.bat tests'): {target}"
-        if "{PID}" in tc.cmd:
+        if "{PID}" in orig_cmd:
             proc = subprocess.Popen([target])
             spawned["proc"] = proc
-            tc.cmd = [arg.replace("{PID}", str(proc.pid)) for arg in tc.cmd]
+            tc.cmd = [arg.replace("{PID}", str(proc.pid)) for arg in orig_cmd]
         return None
 
     def verify() -> Tuple[bool, Optional[str]]:
@@ -128,6 +129,7 @@ def run_inject_case(tc: TestCase, known_missing: Optional[set]) -> Optional[bool
         return False, f"marker file {marker!r} not produced within {POLL_TIMEOUT:.0f}s"
 
     def teardown() -> None:
+        tc.cmd = orig_cmd
         if spawned["proc"] is not None:
             spawned["proc"].kill()
             spawned["proc"].wait()

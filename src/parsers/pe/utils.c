@@ -1,8 +1,6 @@
 #include <sindri/common/buffer.h>
 #include <sindri/common/macros.h>
 #include <sindri/common/memory.h>
-#include <sindri/internal/nt/base.h>
-#include <sindri/internal/nt/process.h>
 #include <sindri/internal/windows/constants.h>
 #include <sindri/internal/windows/pe.h>
 #include <sindri/parsers/pe/parser.h>
@@ -120,7 +118,7 @@ PVOID snd_pe_rva_to_ptr(const snd_pe_parser_t *parser, DWORD rva, SIZE_T size) {
 
             DWORD aligned_ptr_raw = section->PointerToRawData;
             if (file_alignment >= SND_PE_MIN_FILE_ALIGNMENT) {
-                aligned_ptr_raw = SND_ALIGN_DOWN(aligned_ptr_raw, file_alignment);
+                aligned_ptr_raw = SND_ALIGN_DOWN(aligned_ptr_raw, SND_PE_MIN_FILE_ALIGNMENT);
             }
 
             if (SND_ADD_OVERFLOWS_DWORD(aligned_ptr_raw, offset_in_section)) {

@@ -77,6 +77,12 @@ const char *snd_pe_parser_status_to_string(int code) {
     case SND_STATUS_PE_RELOCATION_TYPE_UNSUPPORTED:
         return "Unsupported PE base relocation block entry type";
 
+    // Additional Header / Layout Errors
+    case SND_STATUS_PE_MACHINE_UNSUPPORTED:
+        return "PE FileHeader.Machine does not match OptionalHeader architecture";
+    case SND_STATUS_PE_SECTION_TABLE_TRUNCATED:
+        return "PE section table extends beyond buffer bounds";
+
     default:
         return "Unknown PE parser status code";
     }

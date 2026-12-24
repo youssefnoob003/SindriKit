@@ -1,3 +1,5 @@
+#include "nt_common.h"
+
 #include <sindri/common/macros.h>
 #include <sindri/common/string.h>
 #include <sindri/internal/nt/api.h>
@@ -50,30 +52,18 @@ static snd_status_t WINAPI nt_create_process(const snd_process_api_t *api, const
     FARPROC pfn_create_user_proc = NULL;
     SND_TRY(snd_ntdll_get_active_export(SND_HASH_NTCREATEUSERPROCESS, &pfn_create_user_proc));
 
-    SND_UNICODE_STRING u_win32_path = {0};
-    snd_init_unicode_string(&u_win32_path, image_path, snd_wcsnlen(image_path, SND_UNICODE_STRING_MAX_CHARS));
-
-    wchar_t nt_path[SND_MAX_PATH] = {0};
-    if (!snd_nt_build_dos_path_w(image_path, nt_path, SND_MAX_PATH)) {
-        return SND_ERR(SND_STATUS_FILE_INVALID_PATH);
-    }
-
-    SND_UNICODE_STRING u_nt_path = {0};
-    snd_init_unicode_string(&u_nt_path, nt_path, snd_wcsnlen(nt_path, SND_UNICODE_STRING_MAX_CHARS));
+    wchar_t               nt_path[SND_MAX_PATH] = {0};
+    SND_UNICODE_STRING    u_win32_path          = {0};
+    SND_UNICODE_STRING    u_nt_path             = {0};
+    SND_PS_CREATE_INFO    create_info;
+    SND_PS_ATTRIBUTE_LIST attr_list;
+    SND_TRY(snd_nt_process_prepare_launch(image_path, nt_path, SND_MAX_PATH, &u_win32_path, &u_nt_path, &create_info,
+                                          &attr_list));
 
     PVOID process_params = NULL;
     if (api && api->create_process_params) {
         SND_TRY(api->create_process_params(&u_win32_path, command_line, &process_params));
     }
-
-    SND_PS_CREATE_INFO create_info = {.Size = sizeof(create_info), .State = SND_PS_CREATE_INITIAL_STATE};
-
-    SND_PS_ATTRIBUTE_LIST attr_list             = {0};
-    attr_list.TotalLength                       = sizeof(SND_PS_ATTRIBUTE_LIST);
-    attr_list.Attributes[0].Attribute           = SND_PS_ATTRIBUTE_IMAGE_NAME;
-    attr_list.Attributes[0].Size                = u_nt_path.Length;
-    attr_list.Attributes[0].ValueUnion.ValuePtr = u_nt_path.Buffer;
-    attr_list.Attributes[0].ReturnLength        = NULL;
 
     SND_NtCreateUserProcess_t pNtCreateUserProcess = (SND_NtCreateUserProcess_t)pfn_create_user_proc;
     NTSTATUS                  nt_status =

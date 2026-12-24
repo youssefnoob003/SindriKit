@@ -257,6 +257,35 @@ static void test_page_protection_flags(void) {
     snd_test_pe_free(&img);
 }
 
+static void test_parse_machine_mismatch(void) {
+    snd_test_pe_spec_t spec = {.is_64bit = 1};
+    snd_test_pe_t      img  = {0};
+    CHECK_EQ_INT(build_image(&img, &spec), 0);
+    /* Put i386 Machine on a PE32+ image. */
+    snd_test_put16(snd_test_pe_data(&img), SND_TEST_PE_LFANEW + sizeof(DWORD), SND_IMAGE_FILE_MACHINE_I386);
+
+    snd_buffer_t    buf = snd_test_pe_as_buffer(&img);
+    snd_pe_parser_t pe  = {0};
+    SND_CHECK_STATUS(snd_pe_parse(&buf, FALSE, &pe), SND_STATUS_PE_MACHINE_UNSUPPORTED);
+
+    snd_test_pe_free(&img);
+}
+
+static void test_parse_truncated_section_table(void) {
+    snd_test_pe_spec_t spec = {.is_64bit = 1};
+    snd_test_pe_t      img  = {0};
+    CHECK_EQ_INT(build_image(&img, &spec), 0);
+    /* Claim more sections than fit in the image buffer. */
+    size_t num_sec_off = SND_TEST_PE_LFANEW + sizeof(DWORD) + offsetof(SND_IMAGE_FILE_HEADER, NumberOfSections);
+    snd_test_put16(snd_test_pe_data(&img), num_sec_off, 99);
+
+    snd_buffer_t    buf = snd_test_pe_as_buffer(&img);
+    snd_pe_parser_t pe  = {0};
+    SND_CHECK_STATUS(snd_pe_parse(&buf, FALSE, &pe), SND_STATUS_PE_SECTION_TABLE_TRUNCATED);
+
+    snd_test_pe_free(&img);
+}
+
 void snd_test_register_pe_parser(void) {
     snd_test_register("pe parser: happy path raw PE32+", test_parse_happy_path_raw64);
     snd_test_register("pe parser: happy path raw PE32", test_parse_happy_path_raw32);
@@ -270,6 +299,8 @@ void snd_test_register_pe_parser(void) {
     snd_test_register("pe parser: invalid NT signature", test_parse_bad_nt_signature);
     snd_test_register("pe parser: invalid optional magic", test_parse_bad_optional_magic);
     snd_test_register("pe parser: truncated NT headers", test_parse_truncated_nt_headers);
+    snd_test_register("pe parser: machine mismatch", test_parse_machine_mismatch);
+    snd_test_register("pe parser: truncated section table", test_parse_truncated_section_table);
     snd_test_register("pe parser: entry point resolution", test_parse_entry_point);
     snd_test_register("pe parser: TLS callbacks", test_parse_tls_callbacks);
     snd_test_register("pe parser: page protection flags", test_page_protection_flags);

@@ -40,9 +40,11 @@ snd_status_t snd_pe_get_reloc_block(const snd_pe_parser_t *parser, SIZE_T *curso
 
     if (*cursor == 0) {
         *cursor = dir_start;
+    } else if (*cursor < dir_start || *cursor > dir_end) {
+        return SND_OK;
     }
 
-    if (*cursor + sizeof(SND_IMAGE_BASE_RELOCATION) > dir_end) {
+    if (SND_RANGE_EXCEEDS(*cursor, sizeof(SND_IMAGE_BASE_RELOCATION), dir_end)) {
         return SND_OK;
     }
 
@@ -76,6 +78,10 @@ snd_status_t snd_pe_get_reloc_entry(const snd_pe_parser_t *parser, const SND_IMA
                                     DWORD entry_index, snd_pe_reloc_entry_t *out_entry) {
     SND_CHECK_NULL(parser, block, out_entry);
     snd_memzero(out_entry, sizeof(*out_entry));
+
+    if (block->SizeOfBlock < sizeof(SND_IMAGE_BASE_RELOCATION)) {
+        return SND_ERR(SND_STATUS_RELOCATION_BLOCK_INVALID);
+    }
 
     DWORD total_entries = (block->SizeOfBlock - (DWORD)sizeof(SND_IMAGE_BASE_RELOCATION)) / (DWORD)sizeof(WORD);
     if (entry_index >= total_entries) {

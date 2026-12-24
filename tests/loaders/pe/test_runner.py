@@ -45,7 +45,7 @@ ARCHES = ("x64", "x86")
 TREES = (BuildTree("x64", BIN64_DIR, TEST64_DIR), BuildTree("x86", BIN32_DIR, TEST32_DIR))
 
 BACKENDS = (
-    ("win", "Win32", ()),
+    ("win", "Win32", ("--win",)),
     ("nt", "Native API", ("--nt",)),
     ("sys-direct-scan", "Syscalls (direct, scan)", ("--sys", "--invoke-direct", "--resolve-scan")),
     ("sys-indirect-scan", "Syscalls (indirect, scan)", ("--sys", "--invoke-indirect", "--resolve-scan")),

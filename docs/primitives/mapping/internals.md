@@ -58,7 +58,7 @@ snd_ntdll_set_clean(clean_ntdll);  // then configure a resolver and invoker
 
 The helper builds the full Object Manager path (`SND_TARGET_KNOWNDLLS_DIR` + DLL name), calls `open` and `view`, then closes the section handle. The mapped view remains valid after the handle is closed. For the resolver/invoker setup that follows `snd_ntdll_set_clean`, see the [syscall pipeline](../syscalls/pipeline.md).
 
-Typical stealth profile (see `pocs/src/cmd_inject_classic.c`, `unified inject classic pe`):
+Typical stealth profile (see `pocs/src/cmd_inject.c`, `unified inject classic pe`):
 
 1. Map clean `ntdll.dll` from KnownDlls via `snd_map_nt`
 2. Bootstrap the syscall pipeline with the mapped base

@@ -53,7 +53,7 @@ Windows maps `Zw*` stubs sequentially in memory; sorted export order correlates 
 
 ### Caching
 
-The sorted table is built once per process (`g_table_initialized`). Subsequent resolves are O(n) linear scan over cached entries (n ≤ `SND_MAX_SYSCALLS`).
+The sorted table is built under a spinlock and automatically rebuilt whenever `snd_ntdll_get_clean_generation()` changes (after `snd_ntdll_set_clean`). Subsequent resolves are O(n) linear scan over cached entries (n ≤ `SND_MAX_SYSCALLS` = 1024; returns `SND_STATUS_SYSCALL_TABLE_OVERFLOW` if exceeded).
 
 ### Output
 

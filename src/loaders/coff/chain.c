@@ -57,8 +57,12 @@ snd_status_t snd_ldr_coff_execute_image(snd_ldr_coff_ctx_t *ctx, const char *ent
                                         int bof_arg_len) {
     SND_CHECK_NULL(ctx);
 
-    if (ctx->stage < SND_COFF_STAGE_READY_FOR_EXECUTION) {
-        return SND_ERR_CTX(SND_STATUS_INVALID_STAGE, "Sequence error: Expected stage >= %s, got %s.",
+    if (bof_arg_len < 0 || (bof_arg_len > 0 && bof_args == NULL)) {
+        return SND_ERR(SND_STATUS_INVALID_PARAMETERS_COMBINATION);
+    }
+
+    if (ctx->stage != SND_COFF_STAGE_READY_FOR_EXECUTION) {
+        return SND_ERR_CTX(SND_STATUS_INVALID_STAGE, "Sequence error: Expected stage %s, got %s.",
                            snd_ldr_coff_stage_to_string(SND_COFF_STAGE_READY_FOR_EXECUTION),
                            snd_ldr_coff_stage_to_string(ctx->stage));
     }

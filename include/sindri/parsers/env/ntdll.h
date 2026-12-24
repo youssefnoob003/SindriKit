@@ -22,6 +22,7 @@ typedef struct {
  * @brief Sets a custom clean NTDLL image base address for SSN resolution and gadget scanning.
  *
  * Parses the provided in-memory NTDLL image and initializes internal context for clean inspections.
+ * Increments the clean-NTDLL generation counter so downstream syscall caches automatically invalidate.
  *
  * @param clean_base Virtual memory address of the loaded/mapped clean NTDLL image.
  *
@@ -30,6 +31,12 @@ typedef struct {
  * @retval Any error returned by `snd_pe_parse`.
  */
 snd_status_t snd_ntdll_set_clean(PVOID clean_base);
+
+/**
+ * @brief Returns a monotonically increasing generation counter incremented on each
+ *        successful `snd_ntdll_set_clean` update (`0` before first configuration).
+ */
+ULONG snd_ntdll_get_clean_generation(void);
 
 /**
  * @brief Retrieves the pre-parsed PE parser context for the active executable PEB NTDLL.
@@ -57,11 +64,11 @@ snd_status_t snd_ntdll_get_active_parser(const snd_pe_parser_t **out_parser);
 snd_status_t snd_ntdll_get_active_base(PVOID *out_base);
 
 /**
- * @brief Resolves an export function address from active PEB NTDLL by DJB2 string hash.
+ * @brief Resolves an export function address from active PEB NTDLL by API hash.
  *
  * Used by runtime wrappers to locate native syscall procedures inside executable virtual memory.
  *
- * @param func_hash The 32-bit DJB2 hash of the exported function name.
+ * @param func_hash The 32-bit hash of the exported function name.
  * @param func_addr_out Pointer to receive the resolved procedure address (`FARPROC`).
  *
  * @retval SND_OK On successfully locating the exported procedure address.
@@ -95,11 +102,11 @@ snd_status_t snd_ntdll_get_clean_parser(const snd_pe_parser_t **out_parser);
 snd_status_t snd_ntdll_get_clean_base(PVOID *out_base);
 
 /**
- * @brief Resolves an export function address from the clean NTDLL target by DJB2 string hash.
+ * @brief Resolves an export function address from the clean NTDLL target by API hash.
  *
  * Used by system resolvers to inspect unhooked/clean NTDLL images for SSN extraction or code validation.
  *
- * @param func_hash The 32-bit DJB2 hash of the target exported function.
+ * @param func_hash The 32-bit hash of the target exported function.
  * @param func_addr_out Pointer to receive the resolved function address (`FARPROC`).
  *
  * @retval SND_OK On successfully resolving the function address from clean NTDLL.

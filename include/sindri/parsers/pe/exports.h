@@ -6,7 +6,6 @@
 #include <sindri/parsers/pe/parser.h>
 #include <sindri/primitives/os_api.h>
 #include <sindri/status/core.h>
-#include <sindri_hashes.h>
 
 SND_BEGIN_EXTERN_C
 
