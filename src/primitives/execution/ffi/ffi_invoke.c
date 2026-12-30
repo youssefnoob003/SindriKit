@@ -27,8 +27,8 @@ UINT_PTR snd_ffi_execute(PVOID pFunctionAddress, DWORD dwArgCount, const UINT_PT
         return 0;
     }
 
-    /* If arguments are expected but the array pointer is NULL, refuse. */
-    if (dwArgCount > 0 && pArgs == NULL) {
+    /* If arguments are expected but the array pointer is NULL, or exceed bridge bounds, refuse. */
+    if ((dwArgCount > 0 && pArgs == NULL) || dwArgCount > SND_FFI_MAX_ARGS) {
         return 0;
     }
 

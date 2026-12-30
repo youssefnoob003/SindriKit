@@ -133,23 +133,35 @@ Required when using `snd_syscall_indirect_invoke_asm`. The gadget finder runs au
 
 **Source:** `finders/spoof.c`
 
-Locates a trampoline gadget (`RET`) within a legitimate function in `kernel32.dll` to spoof the call stack return address.
+Discovers unwind-verified frames across system DLLs to construct an unwind-clean synthetic call stack (x64) or single-frame `RET` trampoline (x86).
 
 ### Algorithm (x64)
 
-To prevent frame desynchronization during stack unwinding (where the EDR's `RtlVirtualUnwind` crashes trying to parse our spoofed return address), the spoof finder dynamically hunts for a **"Fat Frame"**.
+On x64, `snd_syscall_find_spoof_scan` + `snd_syscall_spoofed_invoke_asm` synthesize a `.pdata`-valid call chain ending cleanly at `0x0`, eliminating exposed caller return addresses while returning straight to the ASM `Fixup` epilogue via `JMP QWORD PTR [reg]`:
 
-1. Resolve the natively loaded `kernel32.dll` via PEB.
-2. Manually parse the **Exception Directory** (`.pdata`) of `kernel32.dll` (avoiding native APIs like `RtlLookupFunctionEntry` for stealth).
-3. Iterate through `RUNTIME_FUNCTION` entries and parse their `UNWIND_INFO` structures to calculate the total stack space allocated by each function.
-4. Find a function that allocates at least **120 bytes** and at most **496 bytes** (a capped "Fat Frame"). This ensures the legitimate function's shadow space is large enough to encapsulate our spoofed JMP-trampoline and its arguments without risking stack overflow. Note that these limits (`SND_SPOOF_FRAME_MIN_SIZE` and `SND_SPOOF_FRAME_MAX_SIZE`) are tightly coupled to the static stack allocation inside the ASM stub (e.g., `sub rsp, 512` in `spoofed_x64.asm`) and should not be changed without also updating the `.ALLOCSTACK` value in the assembly files to prevent stack corruption.
-5. **Entropy Randomization:** To avoid creating a deterministic telemetry pattern (where every syscall spoofs the exact same function), the scanner uses an internal pseudo-randomizer. To ensure this is non-deterministic between runs, the seed is XOR'd with `KUSER_SHARED_DATA->SystemTime.LowPart` (mapped at the magic address `0x7FFE0014`), which injects system time entropy into the gadget selection. This guarantees it will skip a randomized number of valid Fat Frames before settling on one.
-6. Scan the body of the chosen Fat Frame function for a `0xC3` (`RET`) instruction.
-7. Populate `entry->pSpoofAddr` with the gadget address and `entry->dwSpoofFrameSize` with the required stack offset.
+```text
+ntdll!<syscall> -> <kernelbase|kernel32>!<Func0> (JMP [reg])
+                -> <kernelbase|kernel32>!<Func1> (post-CALL, optional)
+                -> kernel32!BaseThreadInitThunk (post-CALL)
+                -> ntdll!RtlUserThreadStart (post-CALL)
+                -> 0x0000000000000000
+```
+
+1. Resolve active PEB bases for `kernelbase.dll` (if loaded), `kernel32.dll`, and `ntdll.dll`.
+2. Resolve thread root anchors (`kernel32!BaseThreadInitThunk` and `ntdll!RtlUserThreadStart`) via `snd_pe_find_runtime_function` and `snd_pe_get_unwind_frame_info`, preferring authentic post-`CALL` return sites (`0xE8` / `0xFF 0x15` / `0xFF 0xD0..D7`) inside `[BeginAddress + SizeOfProlog, EndAddress)`.
+3. Parse `.pdata` (`RUNTIME_FUNCTION`) and `UNWIND_INFO` (`Version 1/2`, `SND_UNW_FLAG_CHAININFO`, `UWOP_EPILOG`) across executable sections (preferring `kernelbase.dll`, then `kernel32.dll`, with `ntdll.dll` fallback for `fixup_pool` only). Reject `frame_register != 0` (`UWOP_SET_FPREG`) and `UWOP_PUSH_MACHFRAME`.
+4. Populate thread-safe cached pools (`g_spoof_lock`):
+   - `fixup_pool[32]`: functions matching `128 <= stack_frame_size <= 512` (16B-aligned) containing `JMP QWORD PTR [rbx]` (`FF 23`), `[rsi]` (`FF 26`), or `[rdi]` (`FF 27`).
+   - `caller_pool[32]`: functions matching `64 <= stack_frame_size <= 512` containing a `.pdata`-verified `0xE8 rel32` or aligned `0xFF 0x15` post-`CALL` site.
+5. **Entropy Rotation:** Select indices using mixed `KUSER_SHARED_DATA->SystemTime.LowPart` (`0x7FFE0014`), call count, function hash, and entry pointer entropy, enforcing total chain size `<= SND_SPOOF_CHAIN_MAX_SIZE` (`1792` bytes, fitting inside `spoofed_x64.asm`'s `sub rsp, 2048` frame reservation; drops Frame 1 to a 3-frame chain if required).
+6. Populate `entry->spoofChain`, mirroring Frame 0 into `entry->pSpoofAddr` and `entry->dwSpoofFrameSize`. `spoofed_x64.asm` pivots `RSP` inside its local stack reservation, places `&Fixup` at `[rbp - 8]` above the `0x0` terminator (out of `RtlVirtualUnwind`'s reach), points `RBX`/`RSI`/`RDI` at `[rbp - 8]`, and falls back to legacy single-frame spoofing when `args->spoof_chain == NULL`.
+
+> [!NOTE]
+> **CET Shadow Stack Limitation:** Hardware-enforced User-mode Shadow Stacks (Intel CET-SS / `/CETCOMPAT`) verify `ret` targets in hardware; synthetic `RSP` manipulation triggers `#CP` in CET-SS-enabled processes.
 
 ### Algorithm (x86)
 
-x86 does not use `.pdata` for exception handling. The scanner falls back to resolving `BaseThreadInitThunk` and scanning forward/backward for a simple `RET` gadget.
+x86 does not use `.pdata` for exception handling. The scanner clears `entry->spoofChain` (`frame_count = 0`) and falls back to resolving `BaseThreadInitThunk` and scanning for a `RET` (`0xC3`) gadget.
 
 ### When to use
 

@@ -24,7 +24,13 @@ snd_status_t snd_pe_get_directory(const snd_pe_parser_t *parser, DWORD index, SN
     SIZE_T dir_offset = parser->is_64bit ? offsetof(SND_IMAGE_OPTIONAL_HEADER64, DataDirectory)
                                          : offsetof(SND_IMAGE_OPTIONAL_HEADER32, DataDirectory);
 
-    SIZE_T total_offset = nt_header_size + dir_offset + (index + 1) * sizeof(SND_IMAGE_DATA_DIRECTORY);
+    SIZE_T opt_header_size = SND_PE_GET_NT_FIELD(parser, FileHeader.SizeOfOptionalHeader);
+    SIZE_T dir_end_in_opt  = dir_offset + (index + 1) * sizeof(SND_IMAGE_DATA_DIRECTORY);
+    if (dir_end_in_opt > opt_header_size) {
+        return SND_ERR(SND_STATUS_DIRECTORY_ENTRY_INVALID);
+    }
+
+    SIZE_T total_offset = nt_header_size + dir_end_in_opt;
 
     if (SND_RANGE_EXCEEDS(parser->lfanew, total_offset, parser->source.size)) {
         return SND_ERR(SND_STATUS_DIRECTORY_ENTRY_INVALID);
@@ -80,6 +86,10 @@ PVOID snd_pe_rva_to_ptr(const snd_pe_parser_t *parser, DWORD rva, SIZE_T size) {
         return SND_PTR_ADD(parser->source.data, rva);
     }
 
+    if (parser->sections_count == 0 || parser->section_head == NULL) {
+        return NULL;
+    }
+
     DWORD section_alignment = SND_PE_GET_NT_FIELD(parser, OptionalHeader.SectionAlignment);
     DWORD file_alignment    = SND_PE_GET_NT_FIELD(parser, OptionalHeader.FileAlignment);
 
@@ -108,7 +118,7 @@ PVOID snd_pe_rva_to_ptr(const snd_pe_parser_t *parser, DWORD rva, SIZE_T size) {
         if (SND_IN_BOUNDS(rva, aligned_va, max_size)) {
             DWORD offset_in_section = rva - aligned_va;
 
-            if (offset_in_section >= aligned_raw_size) {
+            if (section->PointerToRawData == 0 || offset_in_section >= aligned_raw_size) {
                 return NULL;
             }
 
@@ -119,6 +129,9 @@ PVOID snd_pe_rva_to_ptr(const snd_pe_parser_t *parser, DWORD rva, SIZE_T size) {
             DWORD aligned_ptr_raw = section->PointerToRawData;
             if (file_alignment >= SND_PE_MIN_FILE_ALIGNMENT) {
                 aligned_ptr_raw = SND_ALIGN_DOWN(aligned_ptr_raw, SND_PE_MIN_FILE_ALIGNMENT);
+            }
+            if (aligned_ptr_raw == 0) {
+                return NULL;
             }
 
             if (SND_ADD_OVERFLOWS_DWORD(aligned_ptr_raw, offset_in_section)) {

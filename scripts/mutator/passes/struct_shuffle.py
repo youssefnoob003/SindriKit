@@ -1,6 +1,32 @@
 import os
 import random
 
+def _strip_c_comments(line, in_block_comment):
+    out = []
+    i = 0
+    n = len(line)
+
+    while i < n:
+        ch = line[i]
+        if in_block_comment:
+            end = line.find("*/", i)
+            if end == -1:
+                break
+            in_block_comment = False
+            i = end + 2
+            continue
+        if ch == "/" and i + 1 < n and line[i + 1] == "/":
+            break
+        if ch == "/" and i + 1 < n and line[i + 1] == "*":
+            in_block_comment = True
+            i += 2
+            continue
+        out.append(ch)
+        i += 1
+
+    return "".join(out).strip(), in_block_comment
+
+
 def shuffle_struct_block(lines):
     """
     Given a list of lines representing the inner members of a struct,
@@ -13,19 +39,17 @@ def shuffle_struct_block(lines):
     blocks = []
     current_block = []
     brace_depth = 0
+    in_block_comment = False
 
     for line in lines:
         if not line.strip():
             continue
 
         current_block.append(line)
-        brace_depth += line.count('{') - line.count('}')
+        clean, in_block_comment = _strip_c_comments(line, in_block_comment)
+        brace_depth += clean.count('{') - clean.count('}')
 
-        stripped = line.strip()
-        if '//' in stripped:
-            stripped = stripped[:stripped.find('//')].strip()
-
-        if brace_depth == 0 and stripped.endswith(';'):
+        if brace_depth == 0 and clean.endswith(';'):
             blocks.append(current_block)
             current_block = []
 
@@ -48,7 +72,7 @@ def mutate_header_file(filepath):
     if not filepath.endswith(".h"):
         return
 
-    with open(filepath, 'r') as f:
+    with open(filepath, 'r', encoding='utf-8') as f:
         lines = f.readlines()
 
     mutated_lines = []
@@ -56,9 +80,11 @@ def mutate_header_file(filepath):
     in_struct_body = False
     current_struct_lines = []
     brace_depth = 0
+    in_block_comment = False
 
     for line in lines:
         stripped = line.strip()
+        clean, in_block_comment = _strip_c_comments(line, in_block_comment)
 
         if stripped == "SND_SHUFFLE_START":
             in_shuffle_block = True
@@ -69,16 +95,16 @@ def mutate_header_file(filepath):
 
         if in_shuffle_block:
             if not in_struct_body:
-                if "{" in line:
+                if "{" in clean:
                     in_struct_body = True
-                    brace_depth = line.count('{') - line.count('}')
+                    brace_depth = clean.count('{') - clean.count('}')
                     mutated_lines.append(line)
                 else:
                     mutated_lines.append(line)
             else:
-                brace_depth += line.count('{') - line.count('}')
+                brace_depth += clean.count('{') - clean.count('}')
 
-                if brace_depth == 0 and "}" in line:
+                if brace_depth == 0 and "}" in clean:
                     in_struct_body = False
 
                     shuffled = shuffle_struct_block(current_struct_lines)
@@ -90,7 +116,7 @@ def mutate_header_file(filepath):
         else:
             mutated_lines.append(line)
 
-    with open(filepath, 'w') as f:
+    with open(filepath, 'w', encoding='utf-8') as f:
         f.writelines(mutated_lines)
 
 def run(build_dir):
@@ -106,7 +132,7 @@ def run(build_dir):
         for file in sorted(files):
             if file.endswith(".h"):
                 filepath = os.path.join(root, file)
-                with open(filepath, 'r') as f:
+                with open(filepath, 'r', encoding='utf-8') as f:
                     content = f.read()
                 if "SND_SHUFFLE_START" in content:
                     mutate_header_file(filepath)

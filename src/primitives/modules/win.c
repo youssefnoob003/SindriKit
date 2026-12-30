@@ -1,3 +1,6 @@
+#include <sindri/parsers/env/peb.h>
+#include <sindri/parsers/pe/exports.h>
+#include <sindri/parsers/pe/parser.h>
 #include <sindri/primitives/modules.h>
 #include <sindri/primitives/status.h>
 #include <windows.h>
@@ -29,6 +32,22 @@ static snd_status_t WINAPI win_get_module_base(const wchar_t *module_name, PVOID
     return *out_base ? SND_OK : SND_ERR_W32(SND_STATUS_MODULE_BASE_GET_FAILED);
 }
 
-const snd_module_api_t snd_mod_win = {.load_library     = load_import_library,
-                                      .get_proc_address = win_get_proc_address,
-                                      .get_module_base  = win_get_module_base};
+static snd_status_t WINAPI win_get_proc_address_hash(HMODULE hModule, DWORD proc_hash, FARPROC *out_proc) {
+    SND_CHECK_NULL(hModule, proc_hash, out_proc);
+
+    snd_buffer_t    buf    = {.data = (PBYTE)hModule, .size = SND_SYS_DLL_SIZE_DEFAULT};
+    snd_pe_parser_t parser = {0};
+    SND_TRY(snd_pe_parse(&buf, TRUE, &parser));
+
+    return snd_pe_get_export_address_hash(&parser, proc_hash, out_proc, win_get_module_base);
+}
+
+static snd_status_t WINAPI win_get_module_base_hash(DWORD module_hash, PVOID *out_base) {
+    return snd_peb_get_module_base_hash(module_hash, out_base);
+}
+
+const snd_module_api_t snd_mod_win = {.load_library          = load_import_library,
+                                      .get_proc_address      = win_get_proc_address,
+                                      .get_module_base       = win_get_module_base,
+                                      .get_proc_address_hash = win_get_proc_address_hash,
+                                      .get_module_base_hash  = win_get_module_base_hash};

@@ -46,17 +46,20 @@ snd_status_t snd_inj_alloc_remote_size(snd_inj_ctx_t *ctx, SIZE_T size) {
 }
 
 snd_status_t snd_inj_alloc_remote(snd_inj_ctx_t *ctx) {
-    SND_CHECK_NULL(ctx, ctx->payload, ctx->payload->size);
+    SND_CHECK_NULL(ctx, ctx->payload);
     return snd_inj_alloc_remote_size(ctx, ctx->payload->size);
 }
 
 snd_status_t snd_inj_write_payload(snd_inj_ctx_t *ctx) {
     SND_CHECK_NULL(ctx, ctx->proc_api, ctx->proc_api->write_remote, ctx->payload);
-    SND_CHECK_NULL(ctx->payload->data, ctx->payload->size);
+    SND_CHECK_NULL(ctx->payload->data);
     if (ctx->stage != SND_INJ_STAGE_MEMORY_ALLOCATED) {
         return SND_ERR_CTX(SND_STATUS_INVALID_STAGE, "Expected %s, got %s",
                            snd_inj_stage_to_string(SND_INJ_STAGE_MEMORY_ALLOCATED),
                            snd_inj_stage_to_string(ctx->stage));
+    }
+    if (ctx->payload->size == 0 || ctx->payload->size > ctx->remote_size) {
+        return SND_ERR_CTX(SND_STATUS_CORRUPTED_STAGE, "Payload size exceeds remote allocation.");
     }
     SIZE_T written = 0;
     SND_TRY(ctx->proc_api->write_remote(ctx->target_process, ctx->remote_base, ctx->payload->data, ctx->payload->size,

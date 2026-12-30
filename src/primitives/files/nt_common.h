@@ -20,9 +20,14 @@ SND_FORCE_INLINE snd_status_t snd_nt_files_prepare_attrs(const char *path, wchar
 
 SND_FORCE_INLINE snd_status_t snd_nt_files_validate_size(NTSTATUS                             nt_status,
                                                          const SND_FILE_STANDARD_INFORMATION *info, SIZE_T *size_out) {
-    if (SND_NT_FAILURE(nt_status) || info->EndOfFile.QuadPart <= 0 ||
-        (ULONGLONG)info->EndOfFile.QuadPart > SND_MAX_DWORD) {
+    if (SND_NT_FAILURE(nt_status)) {
         return SND_ERR_NT(SND_STATUS_FILE_SIZE_QUERY_FAILED, nt_status);
+    }
+    if (info->EndOfFile.QuadPart <= 0) {
+        return SND_ERR(SND_STATUS_FILE_TOO_SMALL);
+    }
+    if ((ULONGLONG)info->EndOfFile.QuadPart > SND_MAX_DWORD) {
+        return SND_ERR(SND_STATUS_FILE_TOO_LARGE);
     }
 
     *size_out = (SIZE_T)info->EndOfFile.QuadPart;

@@ -84,7 +84,11 @@ def mutate_masm_file(filepath):
 
         if lower_code == "end":
             has_ended = True
+            in_prolog = False
             continue
+
+        if lower_code.endswith("endp") or " endp" in lower_code:
+            in_prolog = False
 
         if _PROC_FRAME_RE.search(lower_code):
             in_prolog = True

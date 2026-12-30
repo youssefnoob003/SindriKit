@@ -56,9 +56,7 @@ static void test_frame_x86_stack_args(void) {
     CHECK((out.registers.rflags & SND_EFLAGS_RESERVED1) != 0);
     CHECK(SND_FAILED(snd_inj_hijack_prepare_frame(&live, NULL, NULL, 0, 0, &out)));
     live.sp = 0;
-    CHECK(SND_SUCCEEDED(snd_inj_hijack_prepare_frame(&live, (PVOID)0x4000, NULL, 0, 0, &out)));
-    CHECK(out.registers.sp == 0);
-    CHECK(out.stack_size == 0);
+    CHECK(SND_FAILED(snd_inj_hijack_prepare_frame(&live, (PVOID)0x4000, NULL, 0, 0, &out)));
 }
 #endif
 

@@ -84,7 +84,7 @@ static BOOL export_enum_callback(const char *func_name, WORD ordinal, PVOID func
 }
 
 static snd_status_t build_syscall_table_locked(const snd_pe_parser_t *parser, ULONG clean_gen) {
-    if (g_table_initialized && g_table_clean_gen == clean_gen) {
+    if (g_table_initialized && (LONG)(clean_gen - g_table_clean_gen) <= 0) {
         return SND_OK;
     }
 
@@ -113,14 +113,14 @@ static snd_status_t build_syscall_table_locked(const snd_pe_parser_t *parser, UL
 snd_status_t snd_syscall_resolve_ssn_sort(DWORD func_hash, snd_syscall_entry_t *entry_out) {
     SND_CHECK_NULL(entry_out);
 
-    const snd_pe_parser_t *parser = NULL;
-    SND_TRY(snd_ntdll_get_clean_parser(&parser));
-    ULONG clean_gen = snd_ntdll_get_clean_generation();
+    snd_pe_parser_t parser    = {0};
+    ULONG           clean_gen = 0;
+    SND_TRY(snd_ntdll_snapshot_clean(&parser, &clean_gen));
 
     snd_spinlock_acquire(&g_sort_lock);
 
-    if (!g_table_initialized || g_table_clean_gen != clean_gen) {
-        snd_status_t build_st = build_syscall_table_locked(parser, clean_gen);
+    if (!g_table_initialized || (LONG)(clean_gen - g_table_clean_gen) > 0) {
+        snd_status_t build_st = build_syscall_table_locked(&parser, clean_gen);
         if (SND_FAILED(build_st)) {
             snd_spinlock_release(&g_sort_lock);
             return build_st;

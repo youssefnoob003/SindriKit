@@ -26,6 +26,7 @@ typedef snd_status_t(WINAPI *snd_module_resolver_hash_cb)(DWORD module_hash, PVO
 // Mapping Capabilities
 typedef snd_status_t(WINAPI *snd_mapping_open_cb)(const wchar_t *section_name, HANDLE *out_handle);
 typedef snd_status_t(WINAPI *snd_mapping_view_cb)(HANDLE section_handle, PVOID *out_base, SIZE_T *out_size);
+typedef snd_status_t(WINAPI *snd_mapping_unmap_cb)(PVOID base_address);
 typedef snd_status_t(WINAPI *snd_mapping_close_cb)(HANDLE handle);
 
 // Process Capabilities
@@ -50,6 +51,7 @@ typedef snd_status_t(WINAPI *snd_process_protect_remote_cb)(HANDLE process, PVOI
 typedef snd_status_t(WINAPI *snd_process_create_thread_cb)(HANDLE process, PVOID start_address, PVOID parameter,
                                                            HANDLE *out_thread);
 typedef snd_status_t(WINAPI *snd_process_terminate_cb)(HANDLE process, UINT exit_code);
+typedef snd_status_t(WINAPI *snd_process_is_wow64_cb)(HANDLE process, BOOL *out_is_wow64);
 typedef snd_status_t(WINAPI *snd_process_close_cb)(HANDLE handle);
 
 // Thread Capabilities
@@ -96,6 +98,7 @@ SND_SHUFFLE_START
 typedef struct {
     snd_mapping_open_cb  open;
     snd_mapping_view_cb  view;
+    snd_mapping_unmap_cb unmap;
     snd_mapping_close_cb close;
 } snd_mapping_api_t;
 SND_SHUFFLE_END
@@ -115,6 +118,7 @@ struct snd_process_api {
     snd_process_protect_remote_cb protect_remote;
     snd_process_create_thread_cb  create_remote_thread;
     snd_process_terminate_cb      terminate_process;
+    snd_process_is_wow64_cb       is_wow64;
     snd_process_close_cb          close_handle;
 };
 SND_SHUFFLE_END

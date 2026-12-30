@@ -37,12 +37,18 @@ SND_FORCE_INLINE snd_status_t snd_nt_process_prepare_launch(const wchar_t *image
 
 SND_FORCE_INLINE void snd_nt_process_append_unicode(unsigned char **cursor, SND_UNICODE_STRING *dst,
                                                     const SND_UNICODE_STRING *src) {
+    if (!src || src->Length == 0 || !src->Buffer) {
+        dst->Length        = 0;
+        dst->MaximumLength = 0;
+        dst->Buffer        = NULL;
+        *cursor            = SND_PTR_ADD(*cursor, SND_ALIGN_UP(src ? src->MaximumLength : 0, 8));
+        return;
+    }
+
     dst->Length        = src->Length;
     dst->MaximumLength = src->MaximumLength;
     dst->Buffer        = (PWSTR)(*cursor);
-    if (src->Buffer && src->Length > 0) {
-        snd_memcpy(*cursor, src->Buffer, src->Length);
-    }
+    snd_memcpy(*cursor, src->Buffer, src->Length);
     *cursor = SND_PTR_ADD(*cursor, SND_ALIGN_UP(src->MaximumLength, 8));
 }
 

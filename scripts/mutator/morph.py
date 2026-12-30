@@ -32,6 +32,11 @@ def setup_tmp_workspace(src_dir, build_tmp_dir):
         if os.path.exists(src_path):
             shutil.copytree(src_path, dst_path)
 
+    for root_file in ["CMakeLists.txt"]:
+        src_file = os.path.join(src_dir, root_file)
+        if os.path.isfile(src_file):
+            shutil.copy2(src_file, os.path.join(build_tmp_dir, root_file))
+
 def run_mutation_passes(build_tmp_dir):
     """
     Executes the configured mutation passes against the tmp workspace.

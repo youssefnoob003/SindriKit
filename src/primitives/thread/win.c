@@ -75,7 +75,11 @@ static snd_status_t WINAPI win_set_context(HANDLE thread, const SND_THREAD_REGIS
 }
 
 static snd_status_t WINAPI win_close_thread(HANDLE handle) {
-    return CloseHandle(handle) ? SND_OK : SND_ERR(SND_STATUS_HANDLE_CLOSE_FAILED);
+    if (!handle || handle == INVALID_HANDLE_VALUE) {
+        return SND_OK;
+    }
+
+    return CloseHandle(handle) ? SND_OK : SND_ERR_W32(SND_STATUS_HANDLE_CLOSE_FAILED);
 }
 
 const snd_thread_api_t snd_thread_win = {.queue_apc      = win_queue_apc,

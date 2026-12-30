@@ -58,7 +58,7 @@ Indirect invocation requires a gadget finder. `snd_syscall_find_gadget_scan` res
 
 ### 4. Configure spoof finder (optional)
 
-If using `snd_syscall_spoofed_invoke_asm`, you must configure a spoof finder. It dynamicallly searches for a "Fat Frame" in `kernel32.dll` to hide the call stack.
+If using `snd_syscall_spoofed_invoke_asm`, you must configure a spoof finder. On x64, `snd_syscall_find_spoof_scan` constructs a `.pdata`-verified synthetic call chain ending at `0x0` (via `kernelbase`/`kernel32` `JMP [reg]`, an optional post-`CALL` caller, `BaseThreadInitThunk`, and `RtlUserThreadStart`); on x86, it populates a single `RET` gadget in `kernel32.dll`. (Incompatible with hardware-enforced CET-SS shadow stacks.)
 
 ```c
 snd_syscall_set_spoof_finder(snd_syscall_find_spoof_scan);
@@ -159,7 +159,7 @@ snd_syscall_cache_enable(TRUE);   // opt-in
 ```
 
 - Disabled by default; cleared by `snd_syscall_cache_enable(FALSE)`, by `snd_syscall_set_resolver`, and by re-enabling.
-- **Bypassed automatically when a spoof finder is configured** — spoofed invocation rotates its gadget/frame per call by design.
+- When a spoof finder is configured, cached SSN and `pSyscallAddr` fields are still memoized while `spoof_finder` is re-invoked on each cache hit to rotate the spoof frame.
 - Capacity is 256 entries.
 - Debug builds (`SND_ENABLE_DEBUG=ON`) log enable/disable, hits, and stores via `SND_DEBUG_PRINT`.
 - Call it again after `snd_ntdll_set_clean` registers a different NTDLL image.

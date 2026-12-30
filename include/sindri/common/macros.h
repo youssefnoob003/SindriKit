@@ -66,7 +66,7 @@
 #define SND_MIN(a, b) ((a) < (b) ? (a) : (b))
 
 #if defined(_WIN64)
-#define SND_IS_ARCH_COMPATIBLE(is_64bit) ((is_64bit) != FALSE)
+#define SND_IS_ARCH_COMPATIBLE(is_64bit) ((is_64bit) != 0)
 #elif defined(_WIN32)
 #define SND_IS_ARCH_COMPATIBLE(is_64bit) (!(is_64bit))
 #else

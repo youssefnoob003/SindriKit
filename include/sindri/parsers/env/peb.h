@@ -49,7 +49,7 @@ snd_status_t WINAPI snd_peb_get_module_base_hash(DWORD module_hash, PVOID *out_b
  * @retval SND_STATUS_PROCESS_PARAMS_NOT_FOUND If process parameters are not
  * initialized.
  */
-snd_status_t WINAPI snd_env_get_process_params(const PSND_PEB peb, PSND_RTL_USER_PROCESS_PARAMETERS *out_params);
+snd_status_t WINAPI snd_env_get_process_params(const SND_PEB *peb, PSND_RTL_USER_PROCESS_PARAMETERS *out_params);
 
 /**
  * @brief Retrieves the command-line Unicode string from a PEB.
@@ -61,7 +61,7 @@ snd_status_t WINAPI snd_env_get_process_params(const PSND_PEB peb, PSND_RTL_USER
  * parameters, or command line are absent.
  * @retval Any error returned by `snd_env_get_process_params`.
  */
-snd_status_t WINAPI snd_env_get_command_line(const PSND_PEB peb, SND_UNICODE_STRING **out_cmd_line);
+snd_status_t WINAPI snd_env_get_command_line(const SND_PEB *peb, SND_UNICODE_STRING **out_cmd_line);
 
 /**
  * @brief Dynamically retrieves the current local process Environment Block (PEB).

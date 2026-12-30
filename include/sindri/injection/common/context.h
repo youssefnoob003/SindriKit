@@ -13,8 +13,9 @@ SND_BEGIN_EXTERN_C
  * @brief Stages enforced by the injection state machine.
  *
  * Each engine operation accepts only the stage produced by its predecessor.
- * `SND_INJ_STAGE_CONTEXT_APPLIED` is specific to thread hijacking; the other
- * techniques transition directly from `SND_INJ_STAGE_PROTECTIONS_SET` to
+ * `SND_INJ_STAGE_APC_QUEUED` is specific to APC queueing and
+ * `SND_INJ_STAGE_CONTEXT_APPLIED` is specific to thread hijacking; classic
+ * injection transitions directly from `SND_INJ_STAGE_PROTECTIONS_SET` to
  * `SND_INJ_STAGE_EXECUTED`.
  */
 typedef enum {
@@ -22,7 +23,8 @@ typedef enum {
     SND_INJ_STAGE_TARGET_ACQUIRED,   /**< The target process handle is valid. */
     SND_INJ_STAGE_MEMORY_ALLOCATED,  /**< The remote staging region is allocated. */
     SND_INJ_STAGE_PAYLOAD_WRITTEN,   /**< The payload bytes are present remotely. */
-    SND_INJ_STAGE_PROTECTIONS_SET,   /**< The remote region has execute-read protection. */
+    SND_INJ_STAGE_PROTECTIONS_SET,   /**< The remote region protections are finalized. */
+    SND_INJ_STAGE_APC_QUEUED,        /**< APC queued to target thread; resume is pending. */
     SND_INJ_STAGE_CONTEXT_APPLIED,   /**< Hijack context is applied; resume is pending. */
     SND_INJ_STAGE_EXECUTED,          /**< Execution has been handed off successfully. */
 } snd_inj_stage_t;

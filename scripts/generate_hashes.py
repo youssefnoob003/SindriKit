@@ -172,8 +172,12 @@ if __name__ == "__main__":
 
     in_path, out_path, algo = sys.argv[1], sys.argv[2], sys.argv[3].upper()
 
-    if len(sys.argv) == 5 and sys.argv[4].upper() == "ON":
-        GLOBAL_SEED = random.SystemRandom().randint(0x10000000, 0xFFFFFFFF)
+    if len(sys.argv) == 5:
+        rand_opt = sys.argv[4].upper()
+        if rand_opt in ("ON", "TRUE", "1"):
+            GLOBAL_SEED = random.SystemRandom().randint(0x10000000, 0xFFFFFFFF)
+        elif rand_opt not in ("OFF", "FALSE", "0"):
+            sys.exit(f"[error] Invalid RANDOMIZE value '{sys.argv[4]}'. Expected ON or OFF.")
 
     if algo not in ALGORITHMS:
         sys.exit(

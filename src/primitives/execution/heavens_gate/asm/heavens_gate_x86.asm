@@ -32,6 +32,10 @@ next_inst:
     ; 64-BIT MODE execution area
     ; =========================================================================
 
+    ; Clear upper 32 bits of RSP/RBP before 64-bit stack usage.
+    db 089h, 0EDh               ; mov ebp, ebp
+    db 089h, 0E4h               ; mov esp, esp
+
     ; Load pFunctionAddress into RAX
     ; mov rax, qword ptr [rbp+8]
     db 048h, 08Bh, 045h, 008h

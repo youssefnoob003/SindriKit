@@ -43,8 +43,16 @@ static snd_status_t WINAPI win_mapping_view(HANDLE section_handle, PVOID *out_ba
     return SND_OK;
 }
 
+static snd_status_t WINAPI win_mapping_unmap(PVOID base_address) {
+    SND_CHECK_NULL(base_address);
+
+    return UnmapViewOfFile(base_address) ? SND_OK : SND_ERR_W32(SND_STATUS_FREE_FAILED);
+}
+
 static snd_status_t WINAPI win_mapping_close(HANDLE handle) {
-    SND_CHECK_NULL(handle);
+    if (!handle || handle == INVALID_HANDLE_VALUE) {
+        return SND_OK;
+    }
 
     if (!CloseHandle(handle)) {
         return SND_ERR_W32(SND_STATUS_MAPPING_HANDLE_CLOSE_FAILED);
@@ -53,4 +61,5 @@ static snd_status_t WINAPI win_mapping_close(HANDLE handle) {
     return SND_OK;
 }
 
-const snd_mapping_api_t snd_map_win = {.open = win_mapping_open, .view = win_mapping_view, .close = win_mapping_close};
+const snd_mapping_api_t snd_map_win = {
+    .open = win_mapping_open, .view = win_mapping_view, .unmap = win_mapping_unmap, .close = win_mapping_close};

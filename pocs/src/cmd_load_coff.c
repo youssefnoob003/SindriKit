@@ -20,7 +20,7 @@ int cmd_load_coff(int argc, char *argv[], const char *prog) {
     const char     *file_path = NULL, *entry_name = "go";
     api_backend_t   backend = SND_POC_DEFAULT_BACKEND;
     syscall_style_t scfg    = {.invoke = INVOKE_INDIRECT, .resolve_scan = 0, .resolve_sort = 0};
-    UINT_PTR        call_args[SND_MAX_CALL_ARGS];
+    UINT_PTR        call_args[SND_MAX_CALL_ARGS] = {0};
     DWORD           call_argc = 0;
 
     for (int i = 0; i < argc; i++) {

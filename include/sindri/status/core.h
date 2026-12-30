@@ -143,11 +143,15 @@ static inline snd_status_t _snd_make_err(snd_status_code_t code, int os_error) {
         SND_CHECK_NULL_1(p5);                                                                                          \
     } while (0)
 
+#define SND_PP_EXPAND(x)         x
+#define SND_PP_CALL(macro, args) SND_PP_EXPAND(macro args)
 #define SND_GET_CHECK_NULL_MACRO(_1, _2, _3, _4, _5, NAME, ...) NAME
 
 #define SND_CHECK_NULL(...)                                                                                            \
-    SND_GET_CHECK_NULL_MACRO(__VA_ARGS__, SND_CHECK_NULL_5, SND_CHECK_NULL_4, SND_CHECK_NULL_3, SND_CHECK_NULL_2,      \
-                             SND_CHECK_NULL_1)(__VA_ARGS__)
+    SND_PP_CALL(SND_PP_CALL(SND_GET_CHECK_NULL_MACRO,                                                                \
+                            (__VA_ARGS__, SND_CHECK_NULL_5, SND_CHECK_NULL_4, SND_CHECK_NULL_3, SND_CHECK_NULL_2,      \
+                             SND_CHECK_NULL_1)),                                                                       \
+                (__VA_ARGS__))
 
 #define SND_TRY(expr)                                                                                                  \
     do {                                                                                                               \

@@ -2,6 +2,7 @@
 #define SND_COMMON_DEBUG_H
 
 #include <sindri/common/macros.h>
+#include <stddef.h>
 #include <stdint.h>
 
 /**
@@ -12,9 +13,8 @@
 #define SND_DEBUG 0
 #endif
 
-/* * Macro block to strip diagnostic error string literals out of the .rdata
- * section entirely when compiling for the production/SILENT tier.
- */
+/* Macro block to strip diagnostic error string literals out of the .rdata
+ * section entirely when compiling for the SILENT tier. */
 #if SND_DEBUG
 #define SND_FALLBACK_STR(debug_str) debug_str
 #else
@@ -29,12 +29,15 @@
 #define SND_USE_PRINTF 0
 #endif
 
-SND_BEGIN_EXTERN_C
-
 #if SND_DEBUG
 #include <sindri/internal/win32/api.h>
 #include <stdarg.h>
 #include <stdio.h>
+#endif
+
+SND_BEGIN_EXTERN_C
+
+#if SND_DEBUG
 
 #if SND_USE_PRINTF
 
@@ -51,7 +54,7 @@ SND_BEGIN_EXTERN_C
 
 #define SND_DEBUG_MAX_LEN 1024
 
-static inline void debug_print(const char *fmt, ...) {
+static inline void _snd_debug_print(const char *fmt, ...) {
     char    buf[SND_DEBUG_MAX_LEN];
     va_list args;
 
@@ -62,8 +65,8 @@ static inline void debug_print(const char *fmt, ...) {
     OutputDebugStringA(buf);
 }
 
-#define SND_FDEBUG_PRINT(stream, fmt, ...) debug_print(fmt, ##__VA_ARGS__)
-#define SND_DEBUG_PRINT(fmt, ...)          debug_print(fmt, ##__VA_ARGS__)
+#define SND_FDEBUG_PRINT(stream, fmt, ...) _snd_debug_print(fmt, ##__VA_ARGS__)
+#define SND_DEBUG_PRINT(fmt, ...)          _snd_debug_print(fmt, ##__VA_ARGS__)
 
 #endif // SND_USE_PRINTF
 
@@ -82,15 +85,12 @@ static inline void debug_print(const char *fmt, ...) {
 #endif // SND_DEBUG
 
 /**
- * @brief Prints a combined hexadecimal and ASCII view of a byte buffer.
- */
-/**
- * @brief Emits a hexadecimal and ASCII view of a byte buffer.
- * @param dat Buffer to display.
+ * @brief Emits a combined hexadecimal and ASCII view of a byte buffer.
+ * @param dat Buffer to display (no-op if NULL or @p len_dat is 0).
  * @param len_dat Number of bytes to display.
- * @param base_off Starting offset printed for the first row.
+ * @param base_addr Base address subtracted from @p dat to compute displayed offsets (pass 0 for raw addresses).
  */
-void snd_dump_hex(const void *dat, size_t len_dat, uintptr_t base_off);
+void snd_dump_hex(const void *dat, size_t len_dat, uintptr_t base_addr);
 
 SND_END_EXTERN_C
 

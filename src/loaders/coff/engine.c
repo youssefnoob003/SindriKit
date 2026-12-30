@@ -14,9 +14,13 @@ snd_status_t snd_ldr_coff_allocate_and_copy_sections(snd_ldr_coff_ctx_t *ctx) {
     SND_CHECK_NULL(ctx, ctx->mem_api, ctx->mem_api->alloc);
 
     if (ctx->stage != SND_COFF_STAGE_PARSED) {
-        return SND_ERR_CTX(SND_STATUS_INVALID_STAGE, "Expected stage %s, got %s",
+        return SND_ERR_CTX(SND_STATUS_INVALID_STAGE, "Sequence error: Expected stage %s, got %s",
                            snd_ldr_coff_stage_to_string(SND_COFF_STAGE_PARSED),
                            snd_ldr_coff_stage_to_string(ctx->stage));
+    }
+
+    if (!SND_IS_ARCH_COMPATIBLE(ctx->coff.is_64bit)) {
+        return SND_ERR(SND_STATUS_ARCH_MISMATCH);
     }
 
     DWORD num_sections = ctx->coff.sections_count;
@@ -24,17 +28,18 @@ snd_status_t snd_ldr_coff_allocate_and_copy_sections(snd_ldr_coff_ctx_t *ctx) {
         return SND_ERR(SND_STATUS_COFF_LOADER_NO_SECTIONS);
     }
 
-    SIZE_T ptr_size = sizeof(LPVOID);
+    SIZE_T host_ptr_size = sizeof(LPVOID);
+    SIZE_T iat_ptr_size  = ctx->coff.is_64bit ? sizeof(ULONGLONG) : sizeof(DWORD);
 
-    if (SND_MUL_OVERFLOWS_SIZET(num_sections + 1, ptr_size) ||
-        SND_ADD_OVERFLOWS_SIZET((num_sections + 1) * ptr_size, SND_COFF_METADATA_ALIGNMENT - 1) ||
-        SND_MUL_OVERFLOWS_SIZET(ctx->coff.symbol_count, ptr_size) ||
-        SND_ADD_OVERFLOWS_SIZET(ctx->coff.symbol_count * ptr_size, SND_COFF_METADATA_ALIGNMENT - 1)) {
+    if (SND_MUL_OVERFLOWS_SIZET(num_sections + 1, host_ptr_size) ||
+        SND_ADD_OVERFLOWS_SIZET((num_sections + 1) * host_ptr_size, SND_COFF_METADATA_ALIGNMENT - 1) ||
+        SND_MUL_OVERFLOWS_SIZET(ctx->coff.symbol_count, host_ptr_size) ||
+        SND_ADD_OVERFLOWS_SIZET(ctx->coff.symbol_count * host_ptr_size, SND_COFF_METADATA_ALIGNMENT - 1)) {
         return SND_ERR(SND_STATUS_COFF_LOADER_MAP_SIZE_OVERFLOW);
     }
 
-    SIZE_T section_map_size = SND_ALIGN_UP((num_sections + 1) * ptr_size, SND_COFF_METADATA_ALIGNMENT);
-    SIZE_T symbol_map_size  = SND_ALIGN_UP(ctx->coff.symbol_count * ptr_size, SND_COFF_METADATA_ALIGNMENT);
+    SIZE_T section_map_size = SND_ALIGN_UP((num_sections + 1) * host_ptr_size, SND_COFF_METADATA_ALIGNMENT);
+    SIZE_T symbol_map_size  = SND_ALIGN_UP(ctx->coff.symbol_count * host_ptr_size, SND_COFF_METADATA_ALIGNMENT);
 
     DWORD  num_imp_externals    = 0;
     DWORD  num_direct_externals = 0;
@@ -66,13 +71,13 @@ snd_status_t snd_ldr_coff_allocate_and_copy_sections(snd_ldr_coff_ctx_t *ctx) {
         }
     }
 
-    if (SND_MUL_OVERFLOWS_SIZET(num_imp_externals, ptr_size) ||
-        SND_ADD_OVERFLOWS_SIZET((SIZE_T)num_imp_externals * ptr_size, SND_COFF_METADATA_ALIGNMENT - 1) ||
+    if (SND_MUL_OVERFLOWS_SIZET(num_imp_externals, iat_ptr_size) ||
+        SND_ADD_OVERFLOWS_SIZET((SIZE_T)num_imp_externals * iat_ptr_size, SND_COFF_METADATA_ALIGNMENT - 1) ||
         (ctx->coff.is_64bit && SND_MUL_OVERFLOWS_SIZET(num_direct_externals, SND_X64_TRAMPOLINE_SIZE))) {
         return SND_ERR(SND_STATUS_COFF_LOADER_TRAMPOLINE_OVERFLOW);
     }
 
-    SIZE_T iat_size   = SND_ALIGN_UP((SIZE_T)num_imp_externals * ptr_size, SND_COFF_METADATA_ALIGNMENT);
+    SIZE_T iat_size   = SND_ALIGN_UP((SIZE_T)num_imp_externals * iat_ptr_size, SND_COFF_METADATA_ALIGNMENT);
     SIZE_T tramp_size = ctx->coff.is_64bit ? ((SIZE_T)num_direct_externals * SND_X64_TRAMPOLINE_SIZE) : 0;
 
     SIZE_T total_virtual_size = 0;
@@ -147,9 +152,12 @@ snd_status_t snd_ldr_coff_allocate_and_copy_sections(snd_ldr_coff_ctx_t *ctx) {
     ctx->target.section_map = (LPVOID *)metadata_base;
     ctx->target.symbol_map  = (symbol_map_size > 0) ? (LPVOID *)SND_PTR_ADD(metadata_base, section_map_size) : NULL;
     ctx->target.iat_base    = (iat_size > 0) ? SND_PTR_ADD(local_base, map_offset) : NULL;
+    ctx->target.iat_size    = iat_size;
     ctx->target.bss_base    = (bss_size > 0) ? SND_PTR_ADD(local_base, map_offset + iat_size) : NULL;
+    ctx->target.bss_size    = bss_size;
 
     ctx->target.trampolines_base = (tramp_size > 0) ? SND_PTR_ADD(local_base, map_offset + aligned_rw_metadata) : NULL;
+    ctx->target.tramp_size       = tramp_size;
 
     snd_memzero(ctx->target.section_map, section_map_size);
     if (ctx->target.symbol_map) {
@@ -221,10 +229,16 @@ snd_status_t snd_ldr_coff_resolve_symbols(snd_ldr_coff_ctx_t *ctx) {
                            snd_ldr_coff_stage_to_string(ctx->stage));
     }
 
+    if (!SND_IS_ARCH_COMPATIBLE(ctx->coff.is_64bit)) {
+        return SND_ERR(SND_STATUS_ARCH_MISMATCH);
+    }
+
     if (ctx->coff.symbol_count == 0) {
         ctx->stage = SND_COFF_STAGE_SYMBOLS_RESOLVED;
         return SND_OK;
     }
+
+    SND_CHECK_NULL(ctx->target.symbol_map, ctx->target.section_map);
 
     SIZE_T iat_offset   = 0;
     SIZE_T tramp_offset = 0;
@@ -248,6 +262,9 @@ snd_status_t snd_ldr_coff_resolve_symbols(snd_ldr_coff_ctx_t *ctx) {
             SND_TRY(ctx->mod_api->get_proc_address(hMod, decoded.import.func_name, &proc));
 
             if (decoded.import.is_imp) {
+                if (!ctx->target.iat_base || SND_RANGE_EXCEEDS(iat_offset, ptr_size, ctx->target.iat_size)) {
+                    return SND_ERR(SND_STATUS_COFF_LOADER_MAP_SIZE_OVERFLOW);
+                }
                 BYTE *iat_slot = SND_PTR_ADD(ctx->target.iat_base, iat_offset);
 
                 if (ctx->coff.is_64bit) {
@@ -260,6 +277,10 @@ snd_status_t snd_ldr_coff_resolve_symbols(snd_ldr_coff_ctx_t *ctx) {
                 iat_offset += ptr_size;
             } else {
                 if (ctx->coff.is_64bit) {
+                    if (!ctx->target.trampolines_base ||
+                        SND_RANGE_EXCEEDS(tramp_offset, SND_X64_TRAMPOLINE_SIZE, ctx->target.tramp_size)) {
+                        return SND_ERR(SND_STATUS_COFF_LOADER_TRAMPOLINE_OVERFLOW);
+                    }
                     BYTE *tramp = (BYTE *)SND_PTR_ADD(ctx->target.trampolines_base, tramp_offset);
 
                     tramp[0]                                                 = SND_OPCODE_JMP_INDIRECT_0;
@@ -274,6 +295,9 @@ snd_status_t snd_ldr_coff_resolve_symbols(snd_ldr_coff_ctx_t *ctx) {
                 }
             }
         } else if (decoded.type == SND_COFF_SYM_TYPE_BSS) {
+            if (!ctx->target.bss_base || SND_RANGE_EXCEEDS(bss_offset, decoded.bss_size, ctx->target.bss_size)) {
+                return SND_ERR(SND_STATUS_COFF_LOADER_BSS_SIZE_OVERFLOW);
+            }
             ctx->target.symbol_map[i] = SND_PTR_ADD(ctx->target.bss_base, bss_offset);
             bss_offset += decoded.bss_size;
         } else if (decoded.type == SND_COFF_SYM_TYPE_LOCAL) {
@@ -448,6 +472,10 @@ snd_status_t snd_ldr_coff_resolve_entry_offset(const snd_ldr_coff_ctx_t *ctx, co
                                                SIZE_T *offset_out) {
     SND_CHECK_NULL(ctx, offset_out, ctx->target.local_base, ctx->target.section_map);
 
+    if (ctx->stage < SND_COFF_STAGE_SECTIONS_MAPPED) {
+        return SND_ERR(SND_STATUS_INVALID_STAGE);
+    }
+
     const char *name     = entry_name ? entry_name : "go";
     size_t      name_len = snd_strnlen(name, SND_COFF_MAX_SYMBOL_LEN);
 
@@ -463,7 +491,10 @@ snd_status_t snd_ldr_coff_resolve_entry_offset(const snd_ldr_coff_ctx_t *ctx, co
         return SND_ERR(SND_STATUS_COFF_LOADER_ENTRY_POINT_INVALID);
     }
 
-    PSND_IMAGE_SECTION_HEADER sec      = &ctx->coff.section_head[entry_sym->SectionNumber - 1];
+    PSND_IMAGE_SECTION_HEADER sec = &ctx->coff.section_head[entry_sym->SectionNumber - 1];
+    if ((sec->Characteristics & SND_IMAGE_SCN_MEM_EXECUTE) == 0) {
+        return SND_ERR(SND_STATUS_COFF_LOADER_ENTRY_POINT_INVALID);
+    }
     SIZE_T                    sec_size = SND_MAX((SIZE_T)sec->SizeOfRawData, (SIZE_T)sec->Misc.VirtualSize);
     if ((SIZE_T)entry_sym->Value >= sec_size) {
         return SND_ERR(SND_STATUS_COFF_LOADER_ENTRY_POINT_INVALID);

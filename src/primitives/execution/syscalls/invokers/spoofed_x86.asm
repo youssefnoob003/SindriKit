@@ -57,7 +57,7 @@ GadgetValid:
     mov esi, [ebp + 4]
     mov [ebp + 4], edi
 
-    ; Push SyscallCleanup onto the stack so the trampoline RET returns here
+    ; Push SyscallCleanup onto the stack so the syscall stub RET returns here
     lea edx, SyscallCleanup
     push edx
 

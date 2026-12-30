@@ -24,6 +24,8 @@ void snd_ldr_pe_detach_image(snd_ldr_pe_ctx_t *ctx) {
             dll_main((HINSTANCE)ctx->target.execution_base, SND_DLL_PROCESS_DETACH, NULL);
         }
         snd_ldr_pe_execute_tls_callbacks(ctx, SND_DLL_PROCESS_DETACH);
+    } else {
+        snd_ldr_pe_execute_tls_callbacks(ctx, SND_DLL_PROCESS_DETACH);
     }
 
     snd_ldr_pe_free_mapped_image(ctx);
@@ -31,6 +33,11 @@ void snd_ldr_pe_detach_image(snd_ldr_pe_ctx_t *ctx) {
 
 snd_status_t snd_ldr_pe_prepare_image(snd_ldr_pe_ctx_t *ctx) {
     SND_CHECK_NULL(ctx);
+
+    if (ctx->stage != SND_STAGE_UNINITIALIZED) {
+        return SND_ERR_CTX(SND_STATUS_INVALID_STAGE, "Sequence error: Expected stage %s, got %s.",
+                           snd_ldr_pe_stage_to_string(SND_STAGE_UNINITIALIZED), snd_ldr_pe_stage_to_string(ctx->stage));
+    }
 
     SND_DEBUG_PRINT("[*] Initiating PE reflection chain...\n");
 
@@ -103,6 +110,7 @@ snd_status_t snd_ldr_pe_execute_image(snd_ldr_pe_ctx_t *ctx) {
         snd_dll_entry_proc_t dll_main = (snd_dll_entry_proc_t)entry_point;
         if (!dll_main((HINSTANCE)ctx->target.execution_base, SND_DLL_PROCESS_ATTACH, NULL)) {
             SND_DEBUG_PRINT("[-] DllMain returned FALSE.\n");
+            snd_ldr_pe_execute_tls_callbacks(ctx, SND_DLL_PROCESS_DETACH);
             return SND_ERR(SND_STATUS_DLL_INITIALIZATION_FAILED);
         }
 

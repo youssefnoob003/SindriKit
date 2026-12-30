@@ -8,6 +8,7 @@ snd_status_t snd_inj_apc_execute(snd_inj_ctx_t *ctx) {
     }
     PVOID entry_point = ctx->remote_entry_point ? ctx->remote_entry_point : ctx->remote_base;
     SND_TRY(ctx->thread_api->queue_apc(ctx->remote_thread, entry_point, ctx->remote_arg));
+    ctx->stage = SND_INJ_STAGE_APC_QUEUED;
     SND_TRY(ctx->thread_api->resume_thread(ctx->remote_thread));
     ctx->stage = SND_INJ_STAGE_EXECUTED;
     /* Execution has been handed off successfully. Cleanup may close our

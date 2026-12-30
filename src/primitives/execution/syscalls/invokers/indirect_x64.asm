@@ -65,9 +65,11 @@ GadgetValid:
     jmp r11
 
 Cleanup:
+; SND_NO_MUTATE_START
     mov rsp, rbp
     pop rbp
     ret
+; SND_NO_MUTATE_END
 snd_syscall_indirect_invoke_asm ENDP
 
 end

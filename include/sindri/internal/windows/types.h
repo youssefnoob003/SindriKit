@@ -6,6 +6,9 @@
 
 #if defined(SND_USE_WINDOWS_SDK)
 #include <windows.h>
+#if !defined(_NTDEF_) && !defined(_WINTERNL_) && !defined(_NTSTATUS_)
+typedef long NTSTATUS;
+#endif
 #else
 #ifndef WINAPI
 #define WINAPI __stdcall

@@ -43,7 +43,7 @@ Contract definitions: `include/sindri/primitives/os_api.h`.
 There is **no** `snd_mod_sys`. Import resolution during reflective load uses PEB + EAT parsing (`snd_mod_nt`) even in full syscall profiles.
 
 > [!NOTE]
-> `snd_mod_win` leaves hash callbacks NULL — hash resolution requires `snd_mod_nt`.
+> `snd_mod_win` also populates `get_proc_address_hash` and `get_module_base_hash` via PEB-walked export lookup, while keeping Win32 `LoadLibrary`/`GetProcAddress`/`GetModuleHandleW` for string callbacks.
 
 ### Mapping (`snd_mapping_api_t`)
 
@@ -51,6 +51,7 @@ There is **no** `snd_mod_sys`. Import resolution during reflective load uses PEB
 |---|---|
 | `open` | Open a named section (e.g. `\KnownDlls\ntdll.dll`) |
 | `view` | Map view into caller process |
+| `unmap` | Optional: unmap view previously returned by `view` |
 | `close` | Close section handle |
 
 **Global instances:** `snd_map_win`, `snd_map_nt`, `snd_map_sys` — `include/sindri/primitives/mapping.h`
@@ -70,6 +71,7 @@ There is **no** `snd_mod_sys`. Import resolution during reflective load uses PEB
 | `create_remote_thread` | Start execution in target |
 | `terminate_process` | Abort a process created for hijack cleanup |
 | `close_handle` | Release handle |
+| `is_wow64` | Optional cross-architecture target guard |
 
 **Global instances:** `snd_proc_win`, `snd_proc_nt`, `snd_proc_sys` — `include/sindri/primitives/process.h`
 

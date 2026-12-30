@@ -84,13 +84,13 @@ static snd_status_t WINAPI nt_load(const char *path, snd_buffer_t *out_buf) {
 
     snd_status_t close_status = nt_close_file(file);
     file                      = NULL;
-    if (SND_FAILED(close_status)) {
-        (void)snd_mem_nt.free(data, 0, SND_MEM_RELEASE);
-        return close_status;
-    }
     if (SND_NT_FAILURE(nt_status) || io.Information != size) {
         (void)snd_mem_nt.free(data, 0, SND_MEM_RELEASE);
         return SND_ERR_NT(SND_STATUS_FILE_READ_FAILED, nt_status);
+    }
+    if (SND_FAILED(close_status)) {
+        (void)snd_mem_nt.free(data, 0, SND_MEM_RELEASE);
+        return close_status;
     }
 
     snd_buffer_init(out_buf, data, size, snd_buffer_free_nt);

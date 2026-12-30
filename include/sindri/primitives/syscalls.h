@@ -14,12 +14,28 @@ SND_BEGIN_EXTERN_C
 
 // Call stack spoofing bounds
 // Note: These limits are tightly coupled to the static stack allocation inside the ASM stub
-// (e.g., `sub rsp, 512` in spoofed_x64.asm). Do not increase these limits without also
+// (e.g., `sub rsp, 2048` in spoofed_x64.asm). Do not increase these limits without also
 // proportionally increasing the .ALLOCSTACK value in the assembly files to prevent stack corruption.
 #define SND_SPOOF_MAX_GADGET_SCAN   65535
-#define SND_SPOOF_FRAME_MIN_SIZE    120
-#define SND_SPOOF_FRAME_MAX_SIZE    496
+#define SND_SPOOF_MAX_FRAMES        4
+#define SND_SPOOF_FRAME_MIN_SIZE    128  /* >= 32B shadow + 56B args 5..11 + 8B ret0, 16B-aligned */
+#define SND_SPOOF_FRAME_MAX_SIZE    512  /* single-frame upper cap */
+#define SND_SPOOF_CHAIN_MAX_SIZE    1792 /* max sum of frame sizes inside ASM 2048B reservation */
 #define SND_SPOOF_MAX_FUNCTION_SIZE 0x10000
+
+/* Fixed ABI layout consumed by spoofed_x64.asm; do not mark SND_SHUFFLE_*. */
+typedef struct {
+    PVOID ret_addr;   /* Offset 0x00 (x64) */
+    DWORD frame_size; /* Offset 0x08 (stack delta + 8B ret slot, 16B aligned) */
+    DWORD reserved;   /* Offset 0x0C */
+} snd_spoof_frame_t;  /* sizeof == 16 on x64 */
+
+/* Fixed ABI layout consumed by spoofed_x64.asm; do not mark SND_SHUFFLE_*. */
+typedef struct {
+    DWORD             frame_count;                  /* Offset 0x00 (1..SND_SPOOF_MAX_FRAMES) */
+    DWORD             reserved;                     /* Offset 0x04 */
+    snd_spoof_frame_t frames[SND_SPOOF_MAX_FRAMES]; /* Offset 0x08 */
+} snd_spoof_chain_t;
 
 typedef enum _SND_SYSCALL_STATUS_CODE {
     SND_STATUS_SSN_NOT_FOUND = SND_MAKE_STATUS(SND_FACILITY_SYSCALL, 1),
@@ -42,12 +58,13 @@ const char *snd_syscall_status_to_string(int code);
  */
 SND_SHUFFLE_START
 typedef struct {
-    PVOID pAddress;
-    DWORD dwHash;
-    WORD  wSystemCall;
-    PVOID pSyscallAddr;
-    PVOID pSpoofAddr;
-    DWORD dwSpoofFrameSize; // The actual frame size of the Fat Frame in bytes
+    PVOID             pAddress;
+    DWORD             dwHash;
+    WORD              wSystemCall;
+    PVOID             pSyscallAddr;
+    PVOID             pSpoofAddr;
+    DWORD             dwSpoofFrameSize; // The actual frame size of the Fat Frame / Frame 0 in bytes
+    snd_spoof_chain_t spoofChain;       // Synthetic call-stack frames (x64; frame_count == 0 on x86)
 } snd_syscall_entry_t;
 SND_SHUFFLE_END
 
@@ -72,6 +89,7 @@ typedef struct {
     PVOID sys_addr;
     PVOID spoof_addr;
     DWORD spoof_frame_size;
+    PVOID spoof_chain; // Pointer to snd_spoof_chain_t (NULL => legacy single-frame fallback)
 } snd_syscall_args_t;
 
 /**
@@ -118,13 +136,21 @@ snd_status_t snd_syscall_resolve_ssn_sort(DWORD func_hash, snd_syscall_entry_t *
 snd_status_t snd_syscall_find_gadget_scan(snd_syscall_entry_t *entry);
 
 /**
- * @brief Finds a spoofing gadget and frame metadata for an entry.
+ * @brief Discovers spoofing gadgets and synthetic call-stack frames for an entry.
+ *
+ * On x64 (`_WIN64`), populates @c entry->spoofChain with an unwind-verified
+ * synthetic chain (`JMP [reg]` gadget frame, optional authentic post-CALL caller,
+ * `kernel32!BaseThreadInitThunk`, and `ntdll!RtlUserThreadStart`) using `.pdata`
+ * and `UNWIND_INFO` metadata, and mirrors Frame 0 into @c entry->pSpoofAddr /
+ * @c entry->dwSpoofFrameSize. On x86, populates single-frame `RET` metadata.
+ *
  * @param entry Syscall entry to update.
  * @retval SND_OK If spoofing metadata is found.
  * @retval SND_STATUS_NULL_POINTER If @p entry is NULL.
- * @retval SND_STATUS_SPOOF_GADGET_NOT_FOUND If no spoofing gadget is found.
+ * @retval SND_STATUS_SPOOF_GADGET_NOT_FOUND If no spoofing gadget or valid frame is found.
  * @retval Any error returned by `snd_peb_get_module_base_hash`,
- * `snd_pe_parse`, or `snd_pe_get_export_address_hash`.
+ * `snd_pe_parse`, `snd_pe_get_export_address_hash`, `snd_pe_find_runtime_function`,
+ * or `snd_pe_get_unwind_frame_info`.
  */
 snd_status_t snd_syscall_find_spoof_scan(snd_syscall_entry_t *entry);
 
@@ -231,7 +257,14 @@ extern NTSTATUS snd_syscall_direct_invoke_asm(snd_syscall_args_t *args);
 extern NTSTATUS snd_syscall_indirect_invoke_asm(snd_syscall_args_t *args);
 
 /**
- * @brief Invokes a syscall through a discovered gadget with spoofed metadata.
+ * @brief Invokes a syscall through a discovered gadget with call-stack spoofing.
+ *
+ * On x64 (`_WIN64`), constructs a `.pdata`-verified synthetic call stack from
+ * @c args->spoof_chain (terminated cleanly at `0x0`, returning via `JMP [reg]`
+ * directly to the ASM fixup epilogue), or falls back to single-frame spoofing
+ * when @c args->spoof_chain is NULL. Incompatible with hardware-enforced
+ * User-mode Shadow Stacks (CET-SS). On x86, executes single-frame `RET` spoofing.
+ *
  * @param args Pointer to the syscall arguments structure.
  * @retval NTSTATUS_VALUE The raw NTSTATUS returned by the syscall.
  */

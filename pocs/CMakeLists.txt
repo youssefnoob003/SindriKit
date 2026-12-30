@@ -7,8 +7,11 @@ set(UNIFIED_SOURCES
     src/cmd_load_pe.c
     src/cmd_load_coff.c
     src/cmd_inject.c
-    src/cmd_hg.c
 )
+
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    list(APPEND UNIFIED_SOURCES src/cmd_hg.c)
+endif()
 
 add_executable(unified
     ${UNIFIED_SOURCES}

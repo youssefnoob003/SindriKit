@@ -8,7 +8,8 @@ snd_status_t snd_coff_parse(const snd_buffer_t *buf, snd_coff_parser_t *parser) 
     SND_CHECK_NULL(buf, buf->data, buf->size, parser);
 
     snd_memzero(parser, sizeof(snd_coff_parser_t));
-    parser->source = *buf;
+    parser->source              = *buf;
+    parser->source.free_routine = NULL;
 
     if (!snd_buffer_bounds_check(buf, 0, sizeof(SND_IMAGE_FILE_HEADER))) {
         return SND_ERR(SND_STATUS_HEADER_FILE_TRUNCATED);
@@ -61,8 +62,8 @@ snd_status_t snd_coff_parse(const snd_buffer_t *buf, snd_coff_parser_t *parser) 
         SIZE_T string_table_off = (SIZE_T)symbol_table_off + symbols_size;
 
         if (snd_buffer_bounds_check(buf, string_table_off, sizeof(DWORD))) {
-            parser->string_table      = SND_PTR_ADD(buf->data, string_table_off);
-            parser->string_table_size = *(DWORD *)parser->string_table;
+            parser->string_table = SND_PTR_ADD(buf->data, string_table_off);
+            snd_memcpy(&parser->string_table_size, parser->string_table, sizeof(DWORD));
 
             if (parser->string_table_size < sizeof(DWORD) ||
                 !snd_buffer_bounds_check(buf, string_table_off, parser->string_table_size)) {

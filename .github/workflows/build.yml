@@ -12,15 +12,20 @@ jobs:
     strategy:
       matrix:
         arch: [x64, Win32]
-        build_type: [Release]
+        tier: [silent, crtless, morph-fnv1a]
+        include:
+          - tier: silent
+            flags: "-DSND_ENABLE_DEBUG=OFF -DSND_BUILD_PAYLOADS=ON"
+          - tier: crtless
+            flags: "-DSND_ENABLE_DEBUG=OFF -DSND_CRTLESS=ON -DSND_BUILD_PAYLOADS=ON"
+          - tier: morph-fnv1a
+            flags: "-DSND_ENABLE_DEBUG=OFF -DSND_MORPH=ON -DSND_HASH_ALGO=FNV1A -DSND_BUILD_PAYLOADS=ON"
 
     steps:
     - uses: actions/checkout@v4
 
-    - name: Configure CMake
-      # By default, Windows runners use MSVC. We compile for both x64 and x86 to catch pointer truncation bugs.
-      run: cmake -B ${{github.workspace}}/build -A ${{matrix.arch}} -DCMAKE_BUILD_TYPE=${{matrix.build_type}} -DSND_ENABLE_DEBUG=OFF -DSND_BUILD_PAYLOADS=ON
+    - name: Configure CMake (${{ matrix.tier }})
+      run: cmake -B ${{github.workspace}}/build -A ${{matrix.arch}} -DCMAKE_BUILD_TYPE=Release ${{ matrix.flags }}
 
     - name: Build
-      # The build will automatically fail if /W4 or /WX catches any warnings, enforcing our strict standards.
-      run: cmake --build ${{github.workspace}}/build --config ${{matrix.build_type}}
+      run: cmake --build ${{github.workspace}}/build --config Release

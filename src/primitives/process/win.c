@@ -101,8 +101,10 @@ static snd_status_t WINAPI win_create_remote_thread(HANDLE process, PVOID start_
 
 static snd_status_t WINAPI win_free_remote(HANDLE process, PVOID base_address, SIZE_T size, DWORD free_type) {
     SND_CHECK_NULL(process, base_address);
-    return VirtualFreeEx(process, base_address, size, free_type) ? SND_OK
-                                                                 : SND_ERR_W32(SND_STATUS_PROCESS_REMOTE_FREE_FAILED);
+    SIZE_T free_size = (free_type == SND_MEM_RELEASE) ? 0 : size;
+    return VirtualFreeEx(process, base_address, free_size, free_type)
+               ? SND_OK
+               : SND_ERR_W32(SND_STATUS_PROCESS_REMOTE_FREE_FAILED);
 }
 
 static snd_status_t WINAPI win_terminate_process(HANDLE process, UINT exit_code) {
@@ -118,6 +120,19 @@ static snd_status_t WINAPI win_close_handle(HANDLE handle) {
     return CloseHandle(handle) ? SND_OK : SND_ERR_W32(SND_STATUS_HANDLE_CLOSE_FAILED);
 }
 
+static snd_status_t WINAPI win_is_wow64(HANDLE process, BOOL *out_is_wow64) {
+    SND_CHECK_NULL(process, out_is_wow64);
+    *out_is_wow64 = FALSE;
+
+    BOOL is_wow64 = FALSE;
+    if (!IsWow64Process(process, &is_wow64)) {
+        return SND_ERR_W32(SND_STATUS_PROCESS_OPEN_FAILED);
+    }
+
+    *out_is_wow64 = is_wow64;
+    return SND_OK;
+}
+
 const snd_process_api_t snd_proc_win = {.create_process_params = win_create_process_params,
                                         .free_process_params   = win_free_process_params,
                                         .create_process        = win_create_process,
@@ -128,4 +143,5 @@ const snd_process_api_t snd_proc_win = {.create_process_params = win_create_proc
                                         .protect_remote        = win_protect_remote,
                                         .create_remote_thread  = win_create_remote_thread,
                                         .terminate_process     = win_terminate_process,
-                                        .close_handle          = win_close_handle};
+                                        .close_handle          = win_close_handle,
+                                        .is_wow64              = win_is_wow64};

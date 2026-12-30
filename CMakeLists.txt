@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(SindriKit VERSION 2.5.0 LANGUAGES C ASM_MASM)
+project(SindriKit VERSION 2.6.0 LANGUAGES C ASM_MASM)
 
 message(STATUS "SindriKit ${PROJECT_VERSION}")
 
@@ -33,6 +33,9 @@ endif()
 
 # --- Configuration Guards ---
 if(SND_CRTLESS)
+    if(SND_ENABLE_ASAN)
+        message(FATAL_ERROR "SindriKit: SND_CRTLESS=ON cannot be combined with SND_ENABLE_ASAN=ON (ASAN requires the dynamic CRT).")
+    endif()
     if(SND_BUILD_TESTS OR SND_BUILD_UNIT_TESTS)
         message(WARNING "SindriKit: test builds require the CRT. Forcing SND_CRTLESS=OFF.")
         set(SND_CRTLESS OFF CACHE BOOL "Build the framework for pure CRT-less operation" FORCE)
@@ -67,7 +70,6 @@ if(SND_MORPH)
 
     set(SND_SRC_DIR "${MORPH_OUT_DIR}/src")
     set(SND_INC_DIR "${MORPH_OUT_DIR}/include")
-    set(SND_ASM_DIR "${MORPH_OUT_DIR}/asm")
     set(SND_POCS_DIR "${MORPH_OUT_DIR}/pocs")
     set(SND_TESTS_DIR "${MORPH_OUT_DIR}/tests")
     set(SND_CONFIG_DIR "${MORPH_OUT_DIR}/config")
@@ -75,7 +77,6 @@ if(SND_MORPH)
 else()
     set(SND_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src")
     set(SND_INC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/include")
-    set(SND_ASM_DIR "${CMAKE_CURRENT_SOURCE_DIR}/asm")
     set(SND_POCS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/pocs")
     set(SND_TESTS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tests")
     set(SND_CONFIG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/config")
@@ -139,6 +140,7 @@ add_library(sindri_engine STATIC
     ${SND_SRC_DIR}/parsers/pe/utils.c
     ${SND_SRC_DIR}/parsers/pe/section.c
     ${SND_SRC_DIR}/parsers/pe/status.c
+    ${SND_SRC_DIR}/parsers/pe/unwind.c
 
     # COFF parser
     ${SND_SRC_DIR}/parsers/coff/parser.c
@@ -315,13 +317,6 @@ if(SND_USE_DEFAULTS)
 endif()
 
 if(MSVC)
-    # Conforming preprocessor (PUBLIC so consumers that expand the same macros
-    # inherit it). The traditional MSVC preprocessor mis-expands the variadic
-    # argument-count selection in SND_CHECK_NULL(...), which silently drops the
-    # guard for a 3-argument call such as snd_om_knowndll_map.
-    target_compile_options(sindri_engine PUBLIC
-        $<$<COMPILE_LANGUAGE:C>:/Zc:preprocessor>
-    )
     target_compile_options(sindri_engine PRIVATE
         $<$<COMPILE_LANGUAGE:C>:/W4>
         $<$<COMPILE_LANGUAGE:C>:/WX>
@@ -364,5 +359,5 @@ endif()
 
 if(SND_BUILD_UNIT_TESTS)
     enable_testing()
-    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tests/unit ${CMAKE_CURRENT_BINARY_DIR}/tests/unit)
+    add_subdirectory(${SND_TESTS_DIR}/unit ${CMAKE_CURRENT_BINARY_DIR}/tests/unit)
 endif()

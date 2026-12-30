@@ -285,7 +285,7 @@ typedef snd_status_t (*snd_memory_protect_region_cb)(SIZE_T offset, SIZE_T size,
 | `get_proc_address_hash` | `(HMODULE, DWORD proc_hash, FARPROC *)` |
 | `get_module_base_hash` | `(DWORD module_hash, PVOID *out_base)` |
 
-`snd_mod_win` leaves both hash callbacks **NULL**. `snd_mod_nt` PEB-walks before `LdrLoadDll`. Codes: `SND_STATUS_MODULE_LOAD_FAILED`, `PROC_RESOLVE_FAILED`, `MODULE_BASE_GET_FAILED`, `MODULE_NOT_FOUND` (NT/PEB).
+Both `snd_mod_win` and `snd_mod_nt` populate all five slots (`snd_mod_win` reuses PEB + EAT export hashing for the hash callbacks). `snd_mod_nt` PEB-walks before `LdrLoadDll`. Codes: `SND_STATUS_MODULE_LOAD_FAILED`, `PROC_RESOLVE_FAILED`, `MODULE_BASE_GET_FAILED`, `MODULE_NOT_FOUND` (NT/PEB).
 
 `snd_module_resolver_cb` is the same type as `get_module_base` and is what PE export forwarders take. Hash resolvers use `snd_module_resolver_hash_cb`.
 
@@ -295,6 +295,7 @@ typedef snd_status_t (*snd_memory_protect_region_cb)(SIZE_T offset, SIZE_T size,
 |---|---|
 | `open` | `(const wchar_t *section_name, HANDLE *out_handle)` |
 | `view` | `(HANDLE section, PVOID *out_base, SIZE_T *out_size)` — read-only |
+| `unmap` | `(PVOID base_address)` — optional; unmap view mapped by `view` |
 | `close` | `(HANDLE)` — view remains valid (section semantics) |
 
 Win32 `open` wants Win32/DOS names. NT/sys accept Object Manager paths (`\KnownDlls\ntdll.dll`). Codes: `SND_STATUS_MAPPING_OPEN_FAILED`, `MAPPING_VIEW_FAILED`, `MAPPING_HANDLE_CLOSE_FAILED`.
@@ -310,6 +311,7 @@ Win32 `open` wants Win32/DOS names. NT/sys accept Object Manager paths (`\KnownD
 | `create_remote_thread` | `(process, start, param, HANDLE *out_thread)` |
 | `terminate_process` | `(process, exit_code)` — used to abort hijack-created targets |
 | `close_handle` | Process or thread handle |
+| `is_wow64` | `(HANDLE process, BOOL *out_is_wow64)` — optional cross-architecture target guard |
 
 NT/sys create via `NtCreateUserProcess`, with parameters built by the table's `create_process_params`; Win32 via `CreateProcessW`. To customize parameter building, supply your own `snd_process_api_t` with `create_process_params` / `free_process_params` callbacks.
 
@@ -405,16 +407,31 @@ Far return to CS `0x33`. `pResult` may be NULL. Failures: `NULL_POINTER` (addres
 | `SND_MAX_SYSCALLS` | 1024 (sort-resolver cache) |
 | `SND_MAX_SYS_NAME_LEN` | 256 |
 | `SND_MAX_INTERNAL_STRATEGIES` | 4 (resolver chain depth) |
-| `SND_SPOOF_FRAME_MIN_SIZE` / `MAX_SIZE` | 120 / 496 — must match ASM stack |
+| `SND_SPOOF_MAX_FRAMES` | 4 (synthetic stack chain frames on x64) |
+| `SND_SPOOF_FRAME_MIN_SIZE` / `MAX_SIZE` | 128 / 512 — per-frame cap (`16B`-aligned) |
+| `SND_SPOOF_CHAIN_MAX_SIZE` | 1792 — total chain budget inside ASM `sub rsp, 2048` frame |
 
 ```c
 typedef struct {
-    PVOID pAddress;       /* stub (scan resolver) */
-    DWORD dwHash;
-    WORD  wSystemCall;    /* SSN; sort resolver fills only this */
-    PVOID pSyscallAddr;   /* indirect gadget */
-    PVOID pSpoofAddr;
-    DWORD dwSpoofFrameSize;
+    PVOID ret_addr;
+    DWORD frame_size; /* stack delta + 8B return slot, 16B aligned */
+    DWORD reserved;
+} snd_spoof_frame_t;
+
+typedef struct {
+    DWORD             frame_count; /* 1..SND_SPOOF_MAX_FRAMES (0 on x86) */
+    DWORD             reserved;
+    snd_spoof_frame_t frames[SND_SPOOF_MAX_FRAMES];
+} snd_spoof_chain_t;
+
+typedef struct {
+    PVOID             pAddress;         /* stub (scan resolver) */
+    DWORD             dwHash;
+    WORD              wSystemCall;      /* SSN; sort resolver fills only this */
+    PVOID             pSyscallAddr;     /* indirect gadget */
+    PVOID             pSpoofAddr;
+    DWORD             dwSpoofFrameSize;
+    snd_spoof_chain_t spoofChain;
 } snd_syscall_entry_t;
 
 typedef struct {
@@ -423,6 +440,7 @@ typedef struct {
     PVOID sys_addr;        /* trailing so arg offsets stay stable */
     PVOID spoof_addr;
     DWORD spoof_frame_size;
+    PVOID spoof_chain;     /* optional snd_spoof_chain_t*; NULL => legacy single-frame */
 } snd_syscall_args_t;
 
 typedef snd_status_t (*snd_syscall_resolver_t)(DWORD func_hash, snd_syscall_entry_t *entry_out);
@@ -441,7 +459,7 @@ typedef snd_status_t (*snd_syscall_gadget_finder_t)(snd_syscall_entry_t *entry);
 | `void snd_syscall_set_spoof_finder(finder)` | Required for spoofed |
 | `snd_status_t snd_syscall_resolve(hash, entry_out)` | First successful resolver; then gadget/spoof finders if set |
 | `snd_status_t snd_syscall_invoke(hash, args, NTSTATUS *out)` | Resolve + configured invoker |
-| `void snd_syscall_cache_enable(BOOL enabled)` | Opt-in memoization of resolved entries (256, invalidated on toggle, resolver/finder changes, and `snd_ntdll_set_clean`); bypassed when a spoof finder is set |
+| `void snd_syscall_cache_enable(BOOL enabled)` | Opt-in memoization of resolved entries (256, invalidated on toggle, resolver/finder changes, and `snd_ntdll_set_clean`); spoof finder still rotates spoof frames on cache hit |
 
 `snd_syscall_resolve` / `invoke` distinctive codes: `SND_STATUS_NTDLL_NOT_INITIALIZED` (no clean NTDLL), `RESOLVER_NOT_INITIALIZED`, `SSN_NOT_FOUND`, `SYSCALL_INVOKER_NOT_INITIALIZED`, `GADGET_NOT_FOUND`, `SPOOF_GADGET_NOT_FOUND`, `SYSCALL_TABLE_OVERFLOW`.
 
@@ -452,10 +470,10 @@ Built-ins:
 | `snd_syscall_resolve_ssn_scan` | Stub-byte SSN + neighbor fallback; uses **clean** NTDLL |
 | `snd_syscall_resolve_ssn_sort` | EAT sort table on **clean** NTDLL |
 | `snd_syscall_find_gadget_scan` | `syscall; ret` in **active** NTDLL |
-| `snd_syscall_find_spoof_scan` | Fat-frame spoof gadget |
+| `snd_syscall_find_spoof_scan` | x64 `.pdata` synthetic call chain (`JMP [reg]` + post-`CALL` + thread roots); x86 `RET` fallback |
 | `snd_syscall_direct_invoke_asm` | Inline `syscall` / `sysenter` |
 | `snd_syscall_indirect_invoke_asm` | Jump to `sys_addr` |
-| `snd_syscall_spoofed_invoke_asm` | Indirect + spoofed return |
+| `snd_syscall_spoofed_invoke_asm` | Indirect + synthetic x64 call-stack spoofing (falls back to single-frame when `spoof_chain == NULL`; incompatible with CET-SS) |
 
 ASM invokers return raw `NTSTATUS` (`STATUS_INVALID_PARAMETER` / `0xC000000D` if required gadget fields are NULL). They are not a supported public call pattern except as `snd_syscall_set_invoker` arguments.
 
@@ -563,6 +581,25 @@ Set `*cursor = 0` on first `get_reloc_block`; `*block == NULL` at end.
 | `snd_pe_section_loaded_size` | `VirtualSize` or `SizeOfRawData` |
 | `SND_PE_MAX_SECTION_NAME_LEN` | 256 |
 
+**Unwind** (`unwind.h`) — Win64 `.pdata` (`SND_IMAGE_RUNTIME_FUNCTION`) & `SND_UNWIND_INFO` (`Version 1/2`, `SND_UNW_FLAG_CHAININFO`, `SND_UWOP_EPILOG`):
+
+```c
+typedef struct {
+    DWORD stack_frame_size; /* Prologue pushes + allocs + 8B return slot */
+    BYTE  prolog_size;      /* Primary UNWIND_INFO SizeOfProlog */
+    BYTE  frame_register;
+    BYTE  flags;
+    BYTE  reserved;
+} snd_pe_unwind_frame_t;
+
+snd_status_t snd_pe_find_runtime_function(PVOID image_base, SIZE_T image_size, const SND_IMAGE_DATA_DIRECTORY *exc_dir,
+                                          DWORD rva, PSND_IMAGE_RUNTIME_FUNCTION entry_out);
+snd_status_t snd_pe_get_unwind_frame_info(PVOID image_base, SIZE_T image_size, const SND_IMAGE_RUNTIME_FUNCTION *fn,
+                                          snd_pe_unwind_frame_t *info_out);
+```
+
+Chain depth cap: `SND_PE_MAX_UNWIND_CHAIN_DEPTH` (8). Rejects `frame_register != 0`, `SND_UWOP_SET_FPREG`, and `SND_UWOP_PUSH_MACHFRAME` with `SND_STATUS_UNSUPPORTED`.
+
 ### COFF
 
 Zero-copy object files.
@@ -585,7 +622,7 @@ snd_status_t snd_coff_parse(const snd_buffer_t *buf, snd_coff_parser_t *parser);
 
 | Function | Role |
 |---|---|
-| `snd_coff_get_symbol_name` / `snd_coff_get_section_name` | Inline ≤8 chars or string table → caller buffer |
+| `snd_coff_get_symbol_name` / `snd_coff_get_symbol_name_view` / `snd_coff_get_section_name` | Inline ≤8 chars or string table → caller buffer or zero-copy slice |
 | `PVOID snd_coff_raw_to_ptr(parser, raw_offset, size)` | File offset → pointer or NULL |
 | `PSND_IMAGE_SYMBOL snd_coff_get_symbol_by_index` | Raw slot; aux records occupy indices |
 | `snd_coff_find_symbol_by_name(parser, name, name_len, symbol_out, index_out)` | Exact match; `index_out` optional |
@@ -627,8 +664,8 @@ snd_status_t snd_env_get_command_line(const PSND_PEB peb, SND_UNICODE_STRING **o
 
 | Function | Side |
 |---|---|
-| `snd_ntdll_set_clean(PVOID clean_base)` | Parse and store unhooked image (`snd_pe_parse` mapped) |
-| `snd_ntdll_get_clean_parser` / `snd_ntdll_get_clean_base` / `snd_ntdll_get_clean_export` | Require `set_clean`; else `SND_STATUS_NTDLL_CLEAN_NOT_INITIALIZED` |
+| `snd_ntdll_set_clean(PVOID clean_base)` / `snd_ntdll_clear_clean()` | Parse/store or clear unhooked image (`snd_pe_parse` mapped) |
+| `snd_ntdll_get_clean_parser` / `snd_ntdll_snapshot_clean` / `snd_ntdll_get_clean_base` / `snd_ntdll_get_clean_export` | Require `set_clean`; else `SND_STATUS_NTDLL_CLEAN_NOT_INITIALIZED` |
 | `snd_ntdll_get_active_parser` / `snd_ntdll_get_active_base` / `snd_ntdll_get_active_export` | Lazy PEB NTDLL |
 
 Export lookups take a compile-time hash. `snd_ntdll_entry_t` `{ base, parser, is_initialized }` is the stored slot.
@@ -719,6 +756,7 @@ typedef struct {
     LPVOID *section_map;  /* 1-based section index → VA */
     LPVOID *symbol_map;
     LPVOID iat_base, trampolines_base, bss_base;
+    SIZE_T iat_size, tramp_size, bss_size;
 } snd_coff_target_t;
 
 typedef enum {
@@ -772,6 +810,7 @@ typedef enum {
     SND_INJ_STAGE_MEMORY_ALLOCATED,
     SND_INJ_STAGE_PAYLOAD_WRITTEN,
     SND_INJ_STAGE_PROTECTIONS_SET,
+    SND_INJ_STAGE_APC_QUEUED,
     SND_INJ_STAGE_CONTEXT_APPLIED,
     SND_INJ_STAGE_EXECUTED,
 } snd_inj_stage_t;
@@ -835,7 +874,7 @@ technique-specific execution operations.
 | `snd_inj_write_payload` | Write only the payload buffer |
 | `snd_inj_set_protections` | Transition opaque staged memory (shellcode) to execute-read |
 | `snd_inj_set_protections_with_plan` | Apply bounded multi-region protections via `snd_inj_protect_plan_cb` and transition to `PROTECTIONS_SET` |
-| `snd_inj_prepare_pe` / `snd_inj_prepare_coff` | Bake, stage, and apply per-section protections for PE/COFF payloads |
+| `snd_inj_prepare_pe` / `snd_inj_prepare_coff` | Bake, stage, and apply per-section protections for PE/COFF payloads; frees local loader staging on return |
 | `snd_inj_cleanup` | Best-effort handles, target, and pre-execution remote-memory cleanup |
 
 ### Classic

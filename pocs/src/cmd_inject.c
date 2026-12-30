@@ -70,7 +70,7 @@ static int run_inject_command(inject_kind_t kind, int argc, char *argv[], const 
 
     const char     *file_path = NULL, *entry_name = "go";
     DWORD           target_pid = 0;
-    wchar_t         wide_target_path[SND_MAX_PATH];
+    wchar_t         wide_target_path[SND_MAX_PATH] = {0};
     const wchar_t  *target_image_path = NULL;
     char           *bof_args          = NULL;
     int             bof_arg_len       = 0;
@@ -112,7 +112,12 @@ static int run_inject_command(inject_kind_t kind, int argc, char *argv[], const 
                 print_inject_usage(prog, kind);
                 return SND_STATUS_MISSING_COMMAND_LINE_ARGS;
             }
-            snd_ascii_to_wide(wide_target_path, SND_MAX_PATH, argv[++i], SND_MAX_PATH - 1);
+            const char *raw_target = argv[++i];
+            if (poc_strlen(raw_target) >= SND_MAX_PATH || raw_target[0] == '\0') {
+                log_err("Target path is empty or exceeds SND_MAX_PATH.");
+                return SND_STATUS_FILE_INVALID_PATH;
+            }
+            snd_ascii_to_wide(wide_target_path, SND_MAX_PATH, raw_target, SND_MAX_PATH - 1);
             target_image_path = wide_target_path;
             continue;
         }

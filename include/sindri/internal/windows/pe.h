@@ -222,4 +222,30 @@ typedef struct _SND_IMAGE_RUNTIME_FUNCTION_ENTRY {
 
 typedef SND_IMAGE_RUNTIME_FUNCTION_ENTRY SND_IMAGE_RUNTIME_FUNCTION, *PSND_IMAGE_RUNTIME_FUNCTION;
 
+// Win64 Exception Unwind Info
+#define SND_UNW_FLAG_NHANDLER  0x00
+#define SND_UNW_FLAG_EHANDLER  0x01
+#define SND_UNW_FLAG_UHANDLER  0x02
+#define SND_UNW_FLAG_CHAININFO 0x04
+
+#define SND_UWOP_PUSH_NONVOL     0
+#define SND_UWOP_ALLOC_LARGE     1
+#define SND_UWOP_ALLOC_SMALL     2
+#define SND_UWOP_SET_FPREG       3
+#define SND_UWOP_SAVE_NONVOL     4
+#define SND_UWOP_SAVE_NONVOL_FAR 5
+#define SND_UWOP_EPILOG          6
+#define SND_UWOP_SPARE_CODE      7
+#define SND_UWOP_SAVE_XMM128     8
+#define SND_UWOP_SAVE_XMM128_FAR 9
+#define SND_UWOP_PUSH_MACHFRAME  10
+
+typedef struct _SND_UNWIND_INFO {
+    BYTE VersionAndFlags;   /* bits 0..2: Version (1 or 2), bits 3..7: Flags */
+    BYTE SizeOfProlog;
+    BYTE CountOfCodes;
+    BYTE FrameRegAndOffset; /* bits 0..3: FrameRegister, bits 4..7: FrameOffset */
+    WORD UnwindCode[1];     /* (CountOfCodes + 1) & ~1 slots; optional CHAININFO follows */
+} SND_UNWIND_INFO, *PSND_UNWIND_INFO;
+
 #endif // SND_INTERNAL_WINDOWS_PE_H

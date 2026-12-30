@@ -48,8 +48,10 @@ snd_syscall_direct_invoke_asm PROC FRAME
     syscall
 
     ; Restore stack and return
+; SND_NO_MUTATE_START
     add rsp, 96
     ret
+; SND_NO_MUTATE_END
 snd_syscall_direct_invoke_asm ENDP
 
 end

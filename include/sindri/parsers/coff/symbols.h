@@ -66,6 +66,24 @@ SND_SHUFFLE_END
 PSND_IMAGE_SYMBOL snd_coff_get_symbol_by_index(const snd_coff_parser_t *parser, DWORD index);
 
 /**
+ * @brief Returns a zero-copy view of a COFF symbol name.
+ *
+ * For short names (`N.Name.Short != 0`), points directly into `symbol->N.ShortName`
+ * (which may not be NUL-terminated if 8 bytes long; use @p len_out). For long names,
+ * validates the string-table offset and NUL termination.
+ *
+ * @param parser The parsed COFF object.
+ * @param symbol Target COFF symbol record.
+ * @param name_out Receives pointer to the start of the symbol name.
+ * @param len_out Receives byte length of the symbol name.
+ * @retval SND_OK On success.
+ * @retval SND_STATUS_NULL_POINTER If any parameter is NULL.
+ * @retval SND_STATUS_SYMBOL_ENTRY_MISSING If the string-table entry is invalid or unterminated.
+ */
+snd_status_t snd_coff_get_symbol_name_view(const snd_coff_parser_t *parser, PSND_IMAGE_SYMBOL symbol,
+                                           const char **name_out, SIZE_T *len_out);
+
+/**
  * @brief Finds a symbol by its exact string name.
  *
  * @param parser The parsed COFF object.

@@ -24,15 +24,19 @@ static snd_status_t peb_get_module_base(const wchar_t *module_name, DWORD module
     size_t          target_len     = module_name ? snd_wcsnlen(module_name, SND_MAX_PATH) : 0;
     SIZE_T          max_iterations = MAX_ITERATIONS;
 
-    while (curr != head && curr != NULL) {
-        if (max_iterations-- == 0) {
+    if (module_name != NULL && (target_len == 0 || (target_len == SND_MAX_PATH && module_name[target_len] != L'\0'))) {
+        return SND_ERR(SND_STATUS_MODULE_NOT_FOUND);
+    }
+
+    while (curr != head) {
+        if (curr == NULL || max_iterations-- == 0) {
             return SND_ERR(SND_STATUS_MODULE_LIST_CORRUPTED);
         }
 
         PSND_LDR_DATA_TABLE_ENTRY data_table =
             (PSND_LDR_DATA_TABLE_ENTRY)SND_PTR_SUB(curr, offsetof(SND_LDR_DATA_TABLE_ENTRY, InMemoryOrderLinks));
 
-        if (data_table->BaseDllName.Buffer != NULL) {
+        if (data_table->DllBase != NULL && data_table->BaseDllName.Buffer != NULL) {
             size_t buffer_char_count = data_table->BaseDllName.Length / sizeof(wchar_t);
 
             if (module_name != NULL) {
@@ -72,7 +76,7 @@ snd_status_t WINAPI snd_peb_get_module_base_hash(DWORD module_hash, PVOID *out_b
     return peb_get_module_base(NULL, module_hash, out_base);
 }
 
-snd_status_t WINAPI snd_env_get_process_params(const PSND_PEB peb, PSND_RTL_USER_PROCESS_PARAMETERS *out_params) {
+snd_status_t WINAPI snd_env_get_process_params(const SND_PEB *peb, PSND_RTL_USER_PROCESS_PARAMETERS *out_params) {
     SND_CHECK_NULL(out_params);
 
     *out_params = NULL;
@@ -90,7 +94,7 @@ snd_status_t WINAPI snd_env_get_process_params(const PSND_PEB peb, PSND_RTL_USER
     return SND_OK;
 }
 
-snd_status_t WINAPI snd_env_get_command_line(const PSND_PEB peb, SND_UNICODE_STRING **out_cmd_line) {
+snd_status_t WINAPI snd_env_get_command_line(const SND_PEB *peb, SND_UNICODE_STRING **out_cmd_line) {
     SND_CHECK_NULL(out_cmd_line);
 
     *out_cmd_line = NULL;

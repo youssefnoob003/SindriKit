@@ -82,7 +82,7 @@ For `--sys`, `unified_backend_init` maps a clean `ntdll` from KnownDlls (no disk
 
 - The gadget finder (`snd_syscall_find_gadget_scan`) is always installed, regardless of invoker.
 - Invoker flags override the command default; resolver flags never add both strategies unless both are given (or neither is).
-- The cache is bypassed whenever `--invoke-spoofed` is set, since spoofed invocation rotates its gadget per call.
+- When `--sys-cache` is enabled alongside `--invoke-spoofed`, SSN and syscall gadget resolution are memoized while the spoof finder still rotates its spoof frame per call.
 - If a flag appears more than once, the last occurrence wins.
 
 ## Defaults

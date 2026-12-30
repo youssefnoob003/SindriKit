@@ -42,16 +42,15 @@ static snd_status_t WINAPI nt_free(LPVOID address, SIZE_T size, DWORD free_type)
     FARPROC func_addr = NULL;
     SND_TRY(snd_ntdll_get_active_export(SND_HASH_NTFREEVIRTUALMEMORY, &func_addr));
 
+    SIZE_T                    free_size            = (free_type == SND_MEM_RELEASE) ? 0 : size;
     SND_NtFreeVirtualMemory_t pNtFreeVirtualMemory = (SND_NtFreeVirtualMemory_t)func_addr;
-    NTSTATUS                  nt_status = pNtFreeVirtualMemory(SND_CURRENT_PROCESS, &address, &size, free_type);
+    NTSTATUS                  nt_status = pNtFreeVirtualMemory(SND_CURRENT_PROCESS, &address, &free_size, free_type);
 
     return SND_NT_SUCCESS(nt_status) ? SND_OK : SND_ERR_NT(SND_STATUS_FREE_FAILED, nt_status);
 }
 
 static snd_status_t WINAPI nt_protect(LPVOID address, SIZE_T size, DWORD new_protect, DWORD *old_protect) {
-    if (!address || size == 0) {
-        return SND_OK;
-    }
+    SND_CHECK_NULL(address, size);
 
     FARPROC func_addr = NULL;
     SND_TRY(snd_ntdll_get_active_export(SND_HASH_NTPROTECTVIRTUALMEMORY, &func_addr));

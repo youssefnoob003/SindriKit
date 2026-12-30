@@ -2,6 +2,7 @@
 #define SND_COMMON_HASH_H
 
 #include <sindri/common/macros.h>
+#include <stddef.h>
 #include <stdint.h>
 
 SND_BEGIN_EXTERN_C

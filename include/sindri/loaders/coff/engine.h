@@ -27,8 +27,11 @@ typedef struct {
     LPVOID *symbol_map;
 
     LPVOID iat_base;
+    SIZE_T iat_size;
     LPVOID trampolines_base;
+    SIZE_T tramp_size;
     LPVOID bss_base;
+    SIZE_T bss_size;
 } snd_coff_target_t;
 SND_SHUFFLE_END
 

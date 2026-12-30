@@ -727,8 +727,10 @@ static void test_prepare_coff_per_section_protections(void) {
     inj.proc_api   = &g_fake_proc;
 
     SND_CHECK_SUCCEEDED(snd_inj_classic_coff(&ldr, &inj, "go", args, (int)sizeof(args)));
+    CHECK(ldr.stage == SND_COFF_STAGE_UNINITIALIZED);
+    CHECK(ldr.target.local_base == NULL);
     CHECK_EQ_U32(g_last_local_alloc_protect, SND_PAGE_READWRITE);
-    CHECK_EQ_PTR(inj.remote_arg, SND_PTR_ADD(FAKE_BASE, ldr.target.allocated_size));
+    CHECK_EQ_PTR(inj.remote_arg, SND_PTR_ADD(FAKE_BASE, g_last_alloc_size - sizeof(args)));
     CHECK_EQ_PTR(g_last_start_address, FAKE_BASE);
 
 #if defined(_WIN64)

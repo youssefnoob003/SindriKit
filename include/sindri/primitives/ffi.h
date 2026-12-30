@@ -6,6 +6,8 @@
 
 SND_BEGIN_EXTERN_C
 
+#define SND_FFI_MAX_ARGS 256
+
 /**
  * @brief Invokes an arbitrary function pointer at runtime using a generic
  * argument array.

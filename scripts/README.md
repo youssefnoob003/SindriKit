@@ -4,4 +4,4 @@ This directory contains pre-build automation scripts invoked by the CMake build 
 
 ## Table of Contents
 - [generate_hashes.py](generate_hashes.py)
-  Python script that reads the hash manifest (`config/hashes.ini`) and emits a C header of pre-computed compile-time hash macros. Generates a randomized 32-bit seed on every invocation to defeat static analysis rainbow tables.
+  Python script that reads the hash manifest (`config/hashes.ini`) and emits a C header of pre-computed compile-time hash macros. Generates a deterministic `0x5381` seed by default, or a randomized 32-bit seed when `SND_RANDOMIZE_SEED=ON` is configured.

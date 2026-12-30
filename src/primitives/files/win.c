@@ -30,8 +30,7 @@ static snd_status_t WINAPI win_load(const char *path, snd_buffer_t *out_buf) {
     }
 
     DWORD size = (DWORD)file_size.QuadPart;
-    data       = HeapAlloc(GetProcessHeap(), SND_HEAP_ZERO_MEMORY, size);
-    if (!data) {
+    if (SND_FAILED(snd_mem_win.alloc(NULL, size, SND_MEM_COMMIT | SND_MEM_RESERVE, SND_PAGE_READWRITE, &data))) {
         status = SND_ERR_W32_CTX(SND_STATUS_FILE_ALLOC_FAILED, "Target file: %s", path);
         goto cleanup;
     }
@@ -47,7 +46,7 @@ static snd_status_t WINAPI win_load(const char *path, snd_buffer_t *out_buf) {
 
 cleanup:
     if (data)
-        HeapFree(GetProcessHeap(), 0, data);
+        (void)snd_mem_win.free(data, 0, SND_MEM_RELEASE);
     CloseHandle(file);
     return status;
 }

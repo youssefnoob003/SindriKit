@@ -36,6 +36,10 @@ static snd_status_t snd_hijack_prepare_frame_x64(const SND_THREAD_REGISTERS *liv
  * requirement. The frame is written only when it carries content. */
 static snd_status_t snd_hijack_prepare_frame_x86(const SND_THREAD_REGISTERS *live, PVOID entry, PVOID return_thunk,
                                                  ULONG_PTR arg1, ULONG_PTR arg2, snd_inj_entry_frame_t *out) {
+    if (live->sp == 0) {
+        return SND_ERR(SND_STATUS_INVALID_PARAMETERS_COMBINATION);
+    }
+
     if (return_thunk || arg1 || arg2) {
         if (live->sp < (ULONG_PTR)sizeof(out->stack)) {
             return SND_ERR(SND_STATUS_INVALID_PARAMETERS_COMBINATION);

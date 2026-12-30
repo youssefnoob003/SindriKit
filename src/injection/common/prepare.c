@@ -13,7 +13,14 @@ typedef struct {
 } snd_inj_coff_protect_plan_t;
 
 static snd_status_t snd_inj_acquire_target(snd_inj_ctx_t *ctx, snd_inj_target_mode_t target_mode) {
-    return target_mode == SND_INJ_TARGET_EXISTING ? snd_inj_open_target(ctx) : snd_inj_create_suspended_target(ctx);
+    switch (target_mode) {
+    case SND_INJ_TARGET_EXISTING:
+        return snd_inj_open_target(ctx);
+    case SND_INJ_TARGET_SUSPENDED:
+        return snd_inj_create_suspended_target(ctx);
+    default:
+        return SND_ERR_CTX(SND_STATUS_INVALID_PARAMETERS_COMBINATION, "Invalid target mode %d", target_mode);
+    }
 }
 
 static snd_status_t pe_remote_protect_plan(snd_memory_protect_region_cb apply_region, void *apply_ctx,
@@ -41,8 +48,12 @@ snd_status_t snd_inj_prepare_pe(snd_ldr_pe_ctx_t *ldr_ctx, snd_inj_ctx_t *inj_ct
                            snd_inj_stage_to_string(SND_INJ_STAGE_UNINITIALIZED),
                            snd_inj_stage_to_string(inj_ctx->stage));
     }
+    if (ldr_ctx->stage != SND_STAGE_UNINITIALIZED) {
+        return SND_ERR_CTX(SND_STATUS_INVALID_STAGE, "Expected %s, got %s",
+                           snd_ldr_pe_stage_to_string(SND_STAGE_UNINITIALIZED),
+                           snd_ldr_pe_stage_to_string(ldr_ctx->stage));
+    }
 
-    ldr_ctx->stage = SND_STAGE_UNINITIALIZED;
     SND_INJ_TRY(inj_ctx, snd_pe_parse(ldr_ctx->raw_source, FALSE, &ldr_ctx->pe));
     ldr_ctx->stage = SND_STAGE_PARSED;
 
@@ -89,6 +100,7 @@ snd_status_t snd_inj_prepare_pe(snd_ldr_pe_ctx_t *ldr_ctx, snd_inj_ctx_t *inj_ct
                              snd_inj_set_protections_with_plan(inj_ctx, pe_remote_protect_plan, ldr_ctx));
 
     inj_ctx->remote_entry_point = SND_PTR_ADD(inj_ctx->remote_base, ep_rva);
+    snd_ldr_pe_free_mapped_image(ldr_ctx);
     return SND_OK;
 }
 
@@ -108,8 +120,12 @@ snd_status_t snd_inj_prepare_coff(snd_ldr_coff_ctx_t *ldr_ctx, snd_inj_ctx_t *in
                            snd_inj_stage_to_string(SND_INJ_STAGE_UNINITIALIZED),
                            snd_inj_stage_to_string(inj_ctx->stage));
     }
+    if (ldr_ctx->stage != SND_COFF_STAGE_UNINITIALIZED) {
+        return SND_ERR_CTX(SND_STATUS_INVALID_STAGE, "Expected %s, got %s",
+                           snd_ldr_coff_stage_to_string(SND_COFF_STAGE_UNINITIALIZED),
+                           snd_ldr_coff_stage_to_string(ldr_ctx->stage));
+    }
 
-    ldr_ctx->stage = SND_COFF_STAGE_UNINITIALIZED;
     SND_INJ_TRY(inj_ctx, snd_coff_parse(ldr_ctx->raw_source, &ldr_ctx->coff));
     ldr_ctx->stage = SND_COFF_STAGE_PARSED;
 
@@ -172,5 +188,6 @@ snd_status_t snd_inj_prepare_coff(snd_ldr_coff_ctx_t *ldr_ctx, snd_inj_ctx_t *in
                              snd_inj_set_protections_with_plan(inj_ctx, coff_remote_protect_plan, &protect_plan));
 
     inj_ctx->remote_entry_point = SND_PTR_ADD(inj_ctx->remote_base, ep_offset);
+    snd_ldr_coff_free_mapped_image(ldr_ctx);
     return SND_OK;
 }

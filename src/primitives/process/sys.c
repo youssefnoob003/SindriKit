@@ -12,10 +12,26 @@
 #include <sindri/primitives/syscalls.h>
 #include <sindri_hashes.h>
 
+static SND_UNICODE_STRING sys_resolve_parent_unicode(const SND_RTL_USER_PROCESS_PARAMETERS_FULL *parent_params,
+                                                     SND_UNICODE_STRING                          field) {
+    if ((parent_params->Flags & 1) != 0) {
+        return field;
+    }
+
+    if (field.Buffer && field.Length > 0 && (ULONG_PTR)field.Buffer < parent_params->MaximumLength) {
+        field.Buffer = (PWSTR)SND_PTR_ADD(parent_params, (ULONG_PTR)field.Buffer);
+        return field;
+    }
+
+    SND_UNICODE_STRING empty = {0};
+    return empty;
+}
+
 static snd_status_t WINAPI sys_create_process_params(const void *win32_path_unicode, const wchar_t *cmd_line,
                                                      PVOID *out_params) {
     const SND_UNICODE_STRING *win32_path = (const SND_UNICODE_STRING *)win32_path_unicode;
     SND_CHECK_NULL(win32_path, out_params);
+    *out_params = NULL;
 
     PSND_PEB peb = snd_peb_get_local();
     if (!peb) {
@@ -27,7 +43,13 @@ static snd_status_t WINAPI sys_create_process_params(const void *win32_path_unic
     PSND_RTL_USER_PROCESS_PARAMETERS_FULL parent_params = (PSND_RTL_USER_PROCESS_PARAMETERS_FULL)base_params;
 
     PWSTR  env       = (PWSTR)parent_params->Environment;
-    size_t env_bytes = snd_wcsn_env_size(env, SND_UNICODE_STRING_MAX_CHARS);
+    size_t env_bytes = snd_wcsn_env_size(env, 262144);
+
+    SND_UNICODE_STRING parent_cur_dir =
+        sys_resolve_parent_unicode(parent_params, parent_params->CurrentDirectory.DosPath);
+    SND_UNICODE_STRING parent_dll_path     = sys_resolve_parent_unicode(parent_params, parent_params->DllPath);
+    SND_UNICODE_STRING parent_desktop_info = sys_resolve_parent_unicode(parent_params, parent_params->DesktopInfo);
+    SND_UNICODE_STRING parent_window_title = sys_resolve_parent_unicode(parent_params, parent_params->WindowTitle);
 
     SND_UNICODE_STRING u_cmd = {0};
     if (cmd_line) {
@@ -41,11 +63,10 @@ static snd_status_t WINAPI sys_create_process_params(const void *win32_path_unic
 
     SIZE_T header_size = sizeof(SND_RTL_USER_PROCESS_PARAMETERS_FULL);
     SIZE_T total_size  = header_size + SND_ALIGN_UP(win32_path->MaximumLength, 8) +
-                         SND_ALIGN_UP(u_cmd.MaximumLength, 8) +
-                         SND_ALIGN_UP(parent_params->CurrentDirectory.DosPath.MaximumLength, 8) +
-                         SND_ALIGN_UP(parent_params->DllPath.MaximumLength, 8) +
-                         SND_ALIGN_UP(parent_params->DesktopInfo.MaximumLength, 8) +
-                         SND_ALIGN_UP(parent_params->WindowTitle.MaximumLength, 8) + SND_ALIGN_UP(env_bytes, 8);
+                         SND_ALIGN_UP(u_cmd.MaximumLength, 8) + SND_ALIGN_UP(parent_cur_dir.MaximumLength, 8) +
+                         SND_ALIGN_UP(parent_dll_path.MaximumLength, 8) +
+                         SND_ALIGN_UP(parent_desktop_info.MaximumLength, 8) +
+                         SND_ALIGN_UP(parent_window_title.MaximumLength, 8) + SND_ALIGN_UP(env_bytes, 8);
 
     PVOID  params_base = NULL;
     SIZE_T alloc_size  = total_size;
@@ -56,7 +77,7 @@ static snd_status_t WINAPI sys_create_process_params(const void *win32_path_unic
                                      .arg4 = &alloc_size,
                                      .arg5 = (PVOID)(ULONG_PTR)(SND_MEM_COMMIT | SND_MEM_RESERVE),
                                      .arg6 = (PVOID)(ULONG_PTR)SND_PAGE_READWRITE};
-    NTSTATUS           nt_status;
+    NTSTATUS           nt_status  = 0;
     SND_TRY(snd_syscall_invoke(SND_HASH_NTALLOCATEVIRTUALMEMORY, &alloc_args, &nt_status));
     if (SND_NT_FAILURE(nt_status)) {
         return SND_ERR_NT(SND_STATUS_PROCESS_CREATE_PARAMS_FAILED, nt_status);
@@ -81,10 +102,10 @@ static snd_status_t WINAPI sys_create_process_params(const void *win32_path_unic
     snd_nt_process_append_unicode(&cursor, &params->ImagePathName, win32_path);
     snd_nt_process_append_unicode(&cursor, &params->CommandLine, &u_cmd);
     params->CurrentDirectory.Handle = NULL;
-    snd_nt_process_append_unicode(&cursor, &params->CurrentDirectory.DosPath, &parent_params->CurrentDirectory.DosPath);
-    snd_nt_process_append_unicode(&cursor, &params->DllPath, &parent_params->DllPath);
-    snd_nt_process_append_unicode(&cursor, &params->DesktopInfo, &parent_params->DesktopInfo);
-    snd_nt_process_append_unicode(&cursor, &params->WindowTitle, &parent_params->WindowTitle);
+    snd_nt_process_append_unicode(&cursor, &params->CurrentDirectory.DosPath, &parent_cur_dir);
+    snd_nt_process_append_unicode(&cursor, &params->DllPath, &parent_dll_path);
+    snd_nt_process_append_unicode(&cursor, &params->DesktopInfo, &parent_desktop_info);
+    snd_nt_process_append_unicode(&cursor, &params->WindowTitle, &parent_window_title);
 
     if (env_bytes > 0 && env) {
         params->Environment = cursor;
@@ -122,18 +143,19 @@ static snd_status_t WINAPI sys_create_process(const snd_process_api_t *api, cons
                                .arg5  = NULL,
                                .arg6  = NULL,
                                .arg7  = (PVOID)(ULONG_PTR)0,
-                               .arg8  = (PVOID)(ULONG_PTR)1,
+                               .arg8  = (PVOID)(ULONG_PTR)SND_THREAD_CREATE_FLAGS_CREATE_SUSPENDED,
                                .arg9  = process_params,
                                .arg10 = &create_info,
                                .arg11 = &attr_list};
 
-    NTSTATUS nt_status;
-    SND_TRY(snd_syscall_invoke(SND_HASH_NTCREATEUSERPROCESS, &args, &nt_status));
+    NTSTATUS     nt_status = 0;
+    snd_status_t status    = snd_syscall_invoke(SND_HASH_NTCREATEUSERPROCESS, &args, &nt_status);
 
     if (api && api->free_process_params && process_params) {
         api->free_process_params(process_params);
     }
 
+    SND_TRY(status);
     return SND_NT_SUCCESS(nt_status) ? SND_OK : SND_ERR_NT(SND_STATUS_PROCESS_CREATE_FAILED, nt_status);
 }
 
@@ -150,7 +172,7 @@ static snd_status_t WINAPI sys_free_process_params(PVOID params) {
                                     .arg3 = &region_size,
                                     .arg4 = (PVOID)(ULONG_PTR)SND_MEM_RELEASE};
 
-    NTSTATUS nt_status;
+    NTSTATUS nt_status = 0;
     SND_TRY(snd_syscall_invoke(SND_HASH_NTFREEVIRTUALMEMORY, &free_args, &nt_status));
 
     return SND_NT_SUCCESS(nt_status) ? SND_OK : SND_ERR_NT(SND_STATUS_PROCESS_FREE_PARAMS_FAILED, nt_status);
@@ -167,7 +189,7 @@ static snd_status_t WINAPI sys_open_process(DWORD pid, DWORD desired_access, HAN
     snd_syscall_args_t args = {
         .arg1 = out_process, .arg2 = (PVOID)(ULONG_PTR)desired_access, .arg3 = &oa, .arg4 = &cid};
 
-    NTSTATUS nt_status;
+    NTSTATUS nt_status = 0;
     SND_TRY(snd_syscall_invoke(SND_HASH_NTOPENPROCESS, &args, &nt_status));
 
     return SND_NT_SUCCESS(nt_status) ? SND_OK : SND_ERR_NT(SND_STATUS_PROCESS_OPEN_FAILED, nt_status);
@@ -188,7 +210,7 @@ static snd_status_t WINAPI sys_alloc_remote(HANDLE process, SIZE_T size, DWORD a
                                .arg5 = (PVOID)(ULONG_PTR)allocation_type,
                                .arg6 = (PVOID)(ULONG_PTR)protect};
 
-    NTSTATUS nt_status;
+    NTSTATUS nt_status = 0;
     SND_TRY(snd_syscall_invoke(SND_HASH_NTALLOCATEVIRTUALMEMORY, &args, &nt_status));
 
     if (SND_NT_FAILURE(nt_status)) {
@@ -203,10 +225,10 @@ static snd_status_t WINAPI sys_free_remote(HANDLE process, PVOID base_address, S
     SND_CHECK_NULL(process, base_address);
 
     PVOID              address     = base_address;
-    SIZE_T             region_size = size;
+    SIZE_T             region_size = (free_type == SND_MEM_RELEASE) ? 0 : size;
     snd_syscall_args_t args        = {
         .arg1 = process, .arg2 = &address, .arg3 = &region_size, .arg4 = (PVOID)(ULONG_PTR)free_type};
-    NTSTATUS nt_status;
+    NTSTATUS nt_status = 0;
     SND_TRY(snd_syscall_invoke(SND_HASH_NTFREEVIRTUALMEMORY, &args, &nt_status));
 
     return SND_NT_SUCCESS(nt_status) ? SND_OK : SND_ERR_NT(SND_STATUS_PROCESS_REMOTE_FREE_FAILED, nt_status);
@@ -221,7 +243,7 @@ static snd_status_t WINAPI sys_write_remote(HANDLE process, PVOID base_address, 
     snd_syscall_args_t args = {
         .arg1 = process, .arg2 = base_address, .arg3 = (PVOID)buffer, .arg4 = (PVOID)size, .arg5 = &written};
 
-    NTSTATUS nt_status;
+    NTSTATUS nt_status = 0;
     SND_TRY(snd_syscall_invoke(SND_HASH_NTWRITEVIRTUALMEMORY, &args, &nt_status));
 
     if (bytes_written) {
@@ -242,7 +264,7 @@ static snd_status_t WINAPI sys_protect_remote(HANDLE process, PVOID base_address
     snd_syscall_args_t args = {
         .arg1 = process, .arg2 = &addr, .arg3 = &regionSize, .arg4 = (PVOID)(ULONG_PTR)new_protect, .arg5 = &oldProt};
 
-    NTSTATUS nt_status;
+    NTSTATUS nt_status = 0;
     SND_TRY(snd_syscall_invoke(SND_HASH_NTPROTECTVIRTUALMEMORY, &args, &nt_status));
 
     if (old_protect) {
@@ -264,7 +286,7 @@ static snd_status_t WINAPI sys_create_remote_thread(HANDLE process, PVOID start_
                                .arg5 = start_address,
                                .arg6 = parameter};
 
-    NTSTATUS nt_status;
+    NTSTATUS nt_status = 0;
     SND_TRY(snd_syscall_invoke(SND_HASH_NTCREATETHREADEX, &args, &nt_status));
 
     return SND_NT_SUCCESS(nt_status) ? SND_OK : SND_ERR_NT(SND_STATUS_THREAD_REMOTE_CREATE_FAILED, nt_status);
@@ -273,8 +295,8 @@ static snd_status_t WINAPI sys_create_remote_thread(HANDLE process, PVOID start_
 static snd_status_t WINAPI sys_terminate_process(HANDLE process, UINT exit_code) {
     SND_CHECK_NULL(process);
 
-    snd_syscall_args_t args = {.arg1 = process, .arg2 = (PVOID)(ULONG_PTR)exit_code};
-    NTSTATUS           nt_status;
+    snd_syscall_args_t args      = {.arg1 = process, .arg2 = (PVOID)(ULONG_PTR)exit_code};
+    NTSTATUS           nt_status = 0;
     SND_TRY(snd_syscall_invoke(SND_HASH_NTTERMINATEPROCESS, &args, &nt_status));
 
     return SND_NT_SUCCESS(nt_status) ? SND_OK : SND_ERR_NT(SND_STATUS_PROCESS_TERMINATE_FAILED, nt_status);
@@ -287,10 +309,30 @@ static snd_status_t WINAPI sys_close_handle(HANDLE handle) {
 
     snd_syscall_args_t args = {.arg1 = handle};
 
-    NTSTATUS nt_status;
+    NTSTATUS nt_status = 0;
     SND_TRY(snd_syscall_invoke(SND_HASH_NTCLOSE, &args, &nt_status));
 
     return SND_NT_SUCCESS(nt_status) ? SND_OK : SND_ERR_NT(SND_STATUS_HANDLE_CLOSE_FAILED, nt_status);
+}
+
+static snd_status_t WINAPI sys_is_wow64(HANDLE process, BOOL *out_is_wow64) {
+    SND_CHECK_NULL(process, out_is_wow64);
+    *out_is_wow64 = FALSE;
+
+    ULONG_PTR          wow64_info = 0;
+    snd_syscall_args_t args       = {.arg1 = process,
+                                     .arg2 = (PVOID)(ULONG_PTR)SND_PROCESS_WOW64_INFORMATION,
+                                     .arg3 = &wow64_info,
+                                     .arg4 = (PVOID)(ULONG_PTR)sizeof(wow64_info),
+                                     .arg5 = NULL};
+    NTSTATUS           nt_status  = 0;
+    SND_TRY(snd_syscall_invoke(SND_HASH_NTQUERYINFORMATIONPROCESS, &args, &nt_status));
+    if (SND_NT_FAILURE(nt_status)) {
+        return SND_ERR_NT(SND_STATUS_PROCESS_OPEN_FAILED, nt_status);
+    }
+
+    *out_is_wow64 = (wow64_info != 0) ? TRUE : FALSE;
+    return SND_OK;
 }
 
 const snd_process_api_t snd_proc_sys = {.create_process_params = sys_create_process_params,
@@ -303,4 +345,5 @@ const snd_process_api_t snd_proc_sys = {.create_process_params = sys_create_proc
                                         .protect_remote        = sys_protect_remote,
                                         .create_remote_thread  = sys_create_remote_thread,
                                         .terminate_process     = sys_terminate_process,
-                                        .close_handle          = sys_close_handle};
+                                        .close_handle          = sys_close_handle,
+                                        .is_wow64              = sys_is_wow64};

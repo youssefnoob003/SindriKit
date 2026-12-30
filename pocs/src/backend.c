@@ -29,7 +29,7 @@ void apply_syscall_style(const syscall_style_t *cfg) {
 }
 
 snd_status_t unified_backend_init(api_backend_t backend, const syscall_style_t *scfg, unified_backend_t *out) {
-    SND_CHECK_NULL(out);
+    SND_CHECK_NULL(scfg, out);
 
     unified_backend_t bound = {.backend = backend};
 

@@ -13,6 +13,9 @@
 
 static snd_status_t WINAPI nt_create_process_params(const void *nt_path_unicode, const wchar_t *cmd_line,
                                                     PVOID *out_params) {
+    SND_CHECK_NULL(nt_path_unicode, out_params);
+    *out_params = NULL;
+
     const SND_UNICODE_STRING *nt_path    = (const SND_UNICODE_STRING *)nt_path_unicode;
     FARPROC                   pfn_create = NULL;
     SND_TRY(snd_ntdll_get_active_export(SND_HASH_RTLCREATEPROCESSPARAMETERSEX, &pfn_create));
@@ -71,7 +74,7 @@ static snd_status_t WINAPI nt_create_process(const snd_process_api_t *api, const
                              0, // ProcessFlags = 0
                              SND_THREAD_CREATE_FLAGS_CREATE_SUSPENDED, process_params, &create_info, &attr_list);
 
-    if (api && api->free_process_params) {
+    if (api && api->free_process_params && process_params) {
         api->free_process_params(process_params);
     }
 
@@ -124,7 +127,7 @@ static snd_status_t WINAPI nt_free_remote(HANDLE process, PVOID base_address, SI
     SND_TRY(snd_ntdll_get_active_export(SND_HASH_NTFREEVIRTUALMEMORY, &func_addr));
 
     PVOID                     address              = base_address;
-    SIZE_T                    region_size          = size;
+    SIZE_T                    region_size          = (free_type == SND_MEM_RELEASE) ? 0 : size;
     SND_NtFreeVirtualMemory_t pNtFreeVirtualMemory = (SND_NtFreeVirtualMemory_t)func_addr;
     NTSTATUS                  nt_status            = pNtFreeVirtualMemory(process, &address, &region_size, free_type);
 
@@ -210,6 +213,25 @@ static snd_status_t WINAPI nt_close_handle(HANDLE handle) {
     return SND_NT_SUCCESS(nt_status) ? SND_OK : SND_ERR_NT(SND_STATUS_HANDLE_CLOSE_FAILED, nt_status);
 }
 
+static snd_status_t WINAPI nt_is_wow64(HANDLE process, BOOL *out_is_wow64) {
+    SND_CHECK_NULL(process, out_is_wow64);
+    *out_is_wow64 = FALSE;
+
+    FARPROC func_addr = NULL;
+    SND_TRY(snd_ntdll_get_active_export(SND_HASH_NTQUERYINFORMATIONPROCESS, &func_addr));
+
+    ULONG_PTR                       wow64_info = 0;
+    SND_NtQueryInformationProcess_t pNtQuery   = (SND_NtQueryInformationProcess_t)func_addr;
+    NTSTATUS                        nt_status =
+        pNtQuery(process, SND_PROCESS_WOW64_INFORMATION, &wow64_info, sizeof(wow64_info), NULL);
+    if (SND_NT_FAILURE(nt_status)) {
+        return SND_ERR_NT(SND_STATUS_PROCESS_OPEN_FAILED, nt_status);
+    }
+
+    *out_is_wow64 = (wow64_info != 0) ? TRUE : FALSE;
+    return SND_OK;
+}
+
 const snd_process_api_t snd_proc_nt = {.create_process_params = nt_create_process_params,
                                        .free_process_params   = nt_free_process_params,
                                        .create_process        = nt_create_process,
@@ -220,4 +242,5 @@ const snd_process_api_t snd_proc_nt = {.create_process_params = nt_create_proces
                                        .protect_remote        = nt_protect_remote,
                                        .create_remote_thread  = nt_create_remote_thread,
                                        .terminate_process     = nt_terminate_process,
-                                       .close_handle          = nt_close_handle};
+                                       .close_handle          = nt_close_handle,
+                                       .is_wow64              = nt_is_wow64};

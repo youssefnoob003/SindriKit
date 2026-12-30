@@ -7,10 +7,12 @@ The modules subdomain defines how SindriKit loads DLLs and resolves exported fun
 The `snd_mod_win` implementation uses standard Win32 APIs:
 
 - **Load:** `LoadLibraryExA` with `LOAD_LIBRARY_SEARCH_DEFAULT_DIRS` (and `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR` when available), falling back to `LoadLibraryA`
-- **Export lookup:** `GetProcAddress`
-- **Module base:** `GetModuleHandleW`
+- **Export lookup (string):** `GetProcAddress`
+- **Export lookup (hash):** `snd_pe_get_export_address_hash` with PEB-walked module resolution (for forwarders)
+- **Module base (string):** `GetModuleHandleW`
+- **Module base (hash):** `snd_peb_get_module_base_hash`
 
-Only the three string-based callbacks are populated. Hash-based fields (`get_proc_address_hash`, `get_module_base_hash`) are `NULL` — callers must not invoke them on this backend.
+All five function pointer slots in `snd_module_api_t` are populated on this backend (`get_proc_address_hash` and `get_module_base_hash` reuse the hash-based PE/PEB helpers so Win32 profiles still support hash-only callers).
 
 ### OpSec Implications
 

@@ -302,13 +302,10 @@ static void test_export_enumerate(void) {
 
     snd_test_enum_ctx_t e = {0};
     SND_CHECK_SUCCEEDED(snd_pe_enumerate_exports(&pe, collect_export, &e));
-    CHECK_EQ_INT(e.count, 2);
+    CHECK_EQ_INT(e.count, 1);
     SND_CHECK_STR_EQ(e.names[0], "SayHello");
-    SND_CHECK_STR_EQ(e.names[1], "FwdEntry");
     CHECK_EQ_U32(e.ords[0], SND_TEST_EXP_BASE + 0);
-    CHECK_EQ_U32(e.ords[1], SND_TEST_EXP_BASE + 1);
     CHECK(e.addrs[0] != NULL);
-    CHECK(e.addrs[1] != NULL);
 
     snd_test_pe_free(&c.img);
 }

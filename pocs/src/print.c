@@ -103,10 +103,10 @@ void usage_backend_flags(void) {
 void usage_syscall_flags(void) {
     usage_opt("", "--invoke-direct", "Syscall invoker: direct assembly.");
     usage_opt("", "--invoke-indirect", "Syscall invoker: indirect assembly.");
-    usage_opt("", "--invoke-spoofed", "Syscall invoker: indirect gadget with return-address spoofing.");
+    usage_opt("", "--invoke-spoofed", "Syscall invoker: indirect gadget with x64 synthetic call-stack spoofing (x86: single-frame RET).");
     usage_opt("", "--resolve-scan", "SSN resolver: in-memory scan.");
     usage_opt("", "--resolve-sort", "SSN resolver: export-table sort.");
-    usage_opt("", "--sys-cache", "Memoize resolved syscall entries (bypassed when spoofed).");
+    usage_opt("", "--sys-cache", "Memoize resolved syscall entries (spoof gadgets still rotate per call).");
 }
 
 #endif

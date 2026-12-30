@@ -108,6 +108,7 @@ do_call:
     ; -----------------------------------------------------------------------
     ; Epilogue.
     ; -----------------------------------------------------------------------
+; SND_NO_MUTATE_START
     lea     rsp, [rbp + 8]          ; release dynamic alloc + 8-byte pad
     pop     r15
     pop     r14
@@ -116,6 +117,7 @@ do_call:
     pop     rbx
     pop     rbp
     ret
+; SND_NO_MUTATE_END
 
 snd_ffi_bridge_x64 ENDP
 

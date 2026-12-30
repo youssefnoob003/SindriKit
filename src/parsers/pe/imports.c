@@ -16,12 +16,16 @@ snd_status_t snd_pe_get_import_descriptor(const snd_pe_parser_t *parser, DWORD i
         return SND_OK;
     }
 
-    SIZE_T offset = (SIZE_T)index * sizeof(SND_IMAGE_IMPORT_DESCRIPTOR);
-    if (offset > SND_MAX_DWORD || SND_ADD_OVERFLOWS_DWORD(parser->imports_rva, offset)) {
+    if (SND_MUL_OVERFLOWS_DWORD(index, (DWORD)sizeof(SND_IMAGE_IMPORT_DESCRIPTOR))) {
         return SND_ERR(SND_STATUS_IMPORT_DESCRIPTOR_OVERFLOW);
     }
 
-    DWORD desc_rva = parser->imports_rva + (DWORD)offset;
+    DWORD offset = index * (DWORD)sizeof(SND_IMAGE_IMPORT_DESCRIPTOR);
+    if (SND_ADD_OVERFLOWS_DWORD(parser->imports_rva, offset)) {
+        return SND_ERR(SND_STATUS_IMPORT_DESCRIPTOR_OVERFLOW);
+    }
+
+    DWORD desc_rva = parser->imports_rva + offset;
     if (parser->import_size > 0) {
         if (SND_ADD_OVERFLOWS_DWORD(parser->imports_rva, parser->import_size)) {
             return SND_ERR(SND_STATUS_IMPORT_DESCRIPTOR_OVERFLOW);
@@ -78,16 +82,18 @@ snd_status_t snd_pe_get_import_thunk(const snd_pe_parser_t *parser, const SND_IM
     if (lookup_rva == 0 || first_rva == 0)
         return SND_OK;
 
-    SIZE_T thunk_stride = parser->is_64bit ? sizeof(SND_IMAGE_THUNK_DATA64) : sizeof(SND_IMAGE_THUNK_DATA32);
-    SIZE_T offset       = (SIZE_T)thunk_index * thunk_stride;
-
-    if (offset > SND_MAX_DWORD || SND_ADD_OVERFLOWS_DWORD(lookup_rva, offset) ||
-        SND_ADD_OVERFLOWS_DWORD(first_rva, (DWORD)offset)) {
+    DWORD thunk_stride = parser->is_64bit ? (DWORD)sizeof(SND_IMAGE_THUNK_DATA64) : (DWORD)sizeof(SND_IMAGE_THUNK_DATA32);
+    if (SND_MUL_OVERFLOWS_DWORD(thunk_index, thunk_stride)) {
         return SND_ERR(SND_STATUS_IMPORT_THUNK_OVERFLOW);
     }
 
-    DWORD org_thunk_rva   = lookup_rva + (DWORD)offset;
-    DWORD first_thunk_rva = first_rva + (DWORD)offset;
+    DWORD offset = thunk_index * thunk_stride;
+    if (SND_ADD_OVERFLOWS_DWORD(lookup_rva, offset) || SND_ADD_OVERFLOWS_DWORD(first_rva, offset)) {
+        return SND_ERR(SND_STATUS_IMPORT_THUNK_OVERFLOW);
+    }
+
+    DWORD org_thunk_rva   = lookup_rva + offset;
+    DWORD first_thunk_rva = first_rva + offset;
 
     PVOID org_thunk_ptr   = snd_pe_rva_to_ptr(parser, org_thunk_rva, thunk_stride);
     PVOID first_thunk_ptr = snd_pe_rva_to_ptr(parser, first_thunk_rva, thunk_stride);

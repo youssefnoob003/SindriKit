@@ -56,6 +56,7 @@ Future techniques will add their own engine headers (e.g. `injection/hollowing/e
 | `SND_INJ_STAGE_MEMORY_ALLOCATED` | `snd_inj_alloc_remote` / `snd_inj_alloc_remote_size` | RW region reserved in remote process |
 | `SND_INJ_STAGE_PAYLOAD_WRITTEN` | `snd_inj_write_payload` | Payload bytes copied remotely |
 | `SND_INJ_STAGE_PROTECTIONS_SET` | `snd_inj_set_protections` / `snd_inj_set_protections_with_plan` | Remote region transitioned to final protections (RX for shellcode, per-section for PE/COFF) |
+| `SND_INJ_STAGE_APC_QUEUED` | `snd_inj_apc_execute` | APC queued to target thread; resume is still pending |
 | `SND_INJ_STAGE_CONTEXT_APPLIED` | `snd_inj_hijack_execute` | Thread context rewritten; resume is still pending |
 | `SND_INJ_STAGE_EXECUTED` | `snd_inj_classic_execute` / `snd_inj_apc_execute` / `snd_inj_hijack_execute` | Remote thread created / APC queued and thread resumed / initial thread resumed with rewritten context |
 
@@ -202,7 +203,9 @@ reached execution, closes the thread handle through `thread_api` when available,
 releases pre-execution remote memory when `proc_api->free_remote` is available,
 closes the process handle, clears remote fields, and resets stage to
 `UNINITIALIZED`. It does not free the local loader mapping; callers manage
-`snd_ldr_pe_free_mapped_image` or `snd_ldr_coff_free_mapped_image` separately.
+`snd_ldr_pe_free_mapped_image` or `snd_ldr_coff_free_mapped_image` separately
+(`snd_inj_prepare_pe` and `snd_inj_prepare_coff` release temporary local loader
+staging automatically on return).
 
 ---
 

@@ -1,4 +1,5 @@
 #include <common/spinlock.h>
+#include <sindri/common/memory.h>
 #include <sindri/internal/windows/types.h>
 #include <sindri/parsers/env/ntdll.h>
 #include <sindri/parsers/env/peb.h>
@@ -82,11 +83,35 @@ snd_status_t snd_ntdll_set_clean(PVOID clean_base) {
     return SND_OK;
 }
 
+void snd_ntdll_clear_clean(void) {
+    snd_spinlock_acquire(&g_ntdll_lock);
+    snd_memzero(&g_clean_ntdll, sizeof(g_clean_ntdll));
+    g_clean_generation++;
+    snd_spinlock_release(&g_ntdll_lock);
+}
+
 ULONG snd_ntdll_get_clean_generation(void) {
     snd_spinlock_acquire(&g_ntdll_lock);
     ULONG gen = g_clean_generation;
     snd_spinlock_release(&g_ntdll_lock);
     return gen;
+}
+
+snd_status_t snd_ntdll_snapshot_clean(snd_pe_parser_t *out_parser, ULONG *out_generation) {
+    SND_CHECK_NULL(out_parser);
+
+    snd_spinlock_acquire(&g_ntdll_lock);
+    if (!g_clean_ntdll.is_initialized) {
+        snd_spinlock_release(&g_ntdll_lock);
+        return SND_ERR_CTX(SND_STATUS_NTDLL_CLEAN_NOT_INITIALIZED, "Clean NTDLL target is NULL");
+    }
+
+    *out_parser = g_clean_ntdll.parser;
+    if (out_generation) {
+        *out_generation = g_clean_generation;
+    }
+    snd_spinlock_release(&g_ntdll_lock);
+    return SND_OK;
 }
 
 snd_status_t snd_ntdll_get_clean_parser(const snd_pe_parser_t **out_parser) {
@@ -118,8 +143,8 @@ snd_status_t snd_ntdll_get_clean_base(PVOID *out_base) {
 }
 
 snd_status_t snd_ntdll_get_clean_export(DWORD func_hash, FARPROC *func_addr_out) {
-    const snd_pe_parser_t *parser = NULL;
-    SND_TRY(snd_ntdll_get_clean_parser(&parser));
+    snd_pe_parser_t parser = {0};
+    SND_TRY(snd_ntdll_snapshot_clean(&parser, NULL));
 
-    return snd_pe_get_export_address_hash(parser, func_hash, func_addr_out, NULL);
+    return snd_pe_get_export_address_hash(&parser, func_hash, func_addr_out, NULL);
 }

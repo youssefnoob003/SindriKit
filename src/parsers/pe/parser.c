@@ -9,8 +9,9 @@ snd_status_t snd_pe_parse(const snd_buffer_t *source, BOOL is_mapped, snd_pe_par
     SND_CHECK_NULL(source, source->data, source->size, parser);
 
     snd_memzero(parser, sizeof(snd_pe_parser_t));
-    parser->source    = *source;
-    parser->is_mapped = is_mapped;
+    parser->source              = *source;
+    parser->source.free_routine = NULL;
+    parser->is_mapped           = is_mapped;
 
     if (!snd_buffer_bounds_check(source, 0, sizeof(SND_IMAGE_DOS_HEADER))) {
         return SND_ERR_CTX(SND_STATUS_HEADER_DOS_TRUNCATED, "Buffer size (%zu) smaller than SND_IMAGE_DOS_HEADER (%zu)",

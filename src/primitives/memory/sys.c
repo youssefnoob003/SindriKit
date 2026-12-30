@@ -80,13 +80,11 @@ static snd_status_t WINAPI sys_protect(LPVOID address, SIZE_T size, DWORD new_pr
     NTSTATUS nt_status = 0;
     SND_TRY(snd_syscall_invoke(SND_HASH_NTPROTECTVIRTUALMEMORY, &args, &nt_status));
 
-    if (SND_NT_SUCCESS(nt_status)) {
-        if (old_protect) {
-            *old_protect = *target_old_protect;
-        }
-        return SND_OK;
+    if (SND_NT_FAILURE(nt_status)) {
+        return SND_ERR_NT(SND_STATUS_PROTECT_FAILED, nt_status);
     }
-    return SND_ERR_NT(SND_STATUS_PROTECT_FAILED, nt_status);
+
+    return SND_OK;
 }
 
 const snd_memory_api_t snd_mem_sys = {.alloc = sys_alloc, .free = sys_free, .protect = sys_protect};

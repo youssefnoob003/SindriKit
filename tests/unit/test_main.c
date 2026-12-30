@@ -142,6 +142,7 @@ int main(int argc, char **argv) {
     snd_test_register_coff_parser();
     snd_test_register_coff_symbols();
     snd_test_register_inject_chains();
+    snd_test_register_spoof();
 
     return snd_test_main(argc, argv);
 }

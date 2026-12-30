@@ -23,5 +23,6 @@ void snd_test_register_pe_relocs(void);
 void snd_test_register_coff_parser(void);
 void snd_test_register_coff_symbols(void);
 void snd_test_register_inject_chains(void);
+void snd_test_register_spoof(void);
 
 #endif /* SND_TEST_UTIL_H */

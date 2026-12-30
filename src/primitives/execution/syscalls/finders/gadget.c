@@ -71,7 +71,8 @@ snd_status_t snd_syscall_find_gadget_scan(snd_syscall_entry_t *entry) {
 #elif defined(_WIN32)
     BYTE *ptr = (BYTE *)exec_addr;
 
-    if (snd_memory_ptr_bounds_check(ntdll_base, image_size, ptr, 6) && ptr[0] == SND_OPCODE_MOV_EAX_IMM32) {
+    if (snd_memory_ptr_bounds_check(ntdll_base, image_size, ptr, 7) && ptr[0] == SND_OPCODE_MOV_EAX_IMM32 &&
+        (ptr[5] == 0xBA || ptr[5] == 0x8D || ptr[5] == 0x64 || ptr[5] == SND_OPCODE_MODRM_FF)) {
         entry->pSyscallAddr = (PVOID)&ptr[5];
         return SND_OK;
     }
@@ -80,7 +81,8 @@ snd_status_t snd_syscall_find_gadget_scan(snd_syscall_entry_t *entry) {
     FARPROC fallback_addr = NULL;
     if (SND_SUCCEEDED(snd_ntdll_get_active_export(SND_HASH_NTCLOSE, &fallback_addr))) {
         BYTE *fb = (BYTE *)fallback_addr;
-        if (snd_memory_ptr_bounds_check(ntdll_base, image_size, fb, 6) && fb[0] == SND_OPCODE_MOV_EAX_IMM32) {
+        if (snd_memory_ptr_bounds_check(ntdll_base, image_size, fb, 7) && fb[0] == SND_OPCODE_MOV_EAX_IMM32 &&
+            (fb[5] == 0xBA || fb[5] == 0x8D || fb[5] == 0x64 || fb[5] == SND_OPCODE_MODRM_FF)) {
             entry->pSyscallAddr = (PVOID)&fb[5];
             return SND_OK;
         }

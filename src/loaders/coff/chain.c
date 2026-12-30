@@ -11,6 +11,12 @@ typedef void (*snd_coff_entry_t)(char *args, int arg_len);
 snd_status_t snd_ldr_coff_load(snd_ldr_coff_ctx_t *ctx) {
     SND_CHECK_NULL(ctx);
 
+    if (ctx->stage != SND_COFF_STAGE_UNINITIALIZED) {
+        return SND_ERR_CTX(SND_STATUS_INVALID_STAGE, "Sequence error: Expected stage %s, got %s",
+                           snd_ldr_coff_stage_to_string(SND_COFF_STAGE_UNINITIALIZED),
+                           snd_ldr_coff_stage_to_string(ctx->stage));
+    }
+
     snd_status_t status;
 
     SND_DEBUG_PRINT("[*] Initiating COFF reflection chain...\n");

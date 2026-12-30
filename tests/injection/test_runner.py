@@ -118,14 +118,22 @@ def run_inject_case(tc: TestCase, known_missing: Optional[set]) -> Optional[bool
 
     def verify() -> Tuple[bool, Optional[str]]:
         deadline = time.monotonic() + POLL_TIMEOUT
+        last_content = None
         while time.monotonic() < deadline:
             if os.path.exists(marker):
-                with open(marker, "r", encoding="utf-8", errors="replace") as f:
-                    content = f.read().strip()
+                try:
+                    with open(marker, "r", encoding="utf-8", errors="replace") as f:
+                        content = f.read().strip()
+                except (PermissionError, OSError):
+                    time.sleep(POLL_INTERVAL)
+                    continue
                 if content == MARKER_CONTENT:
                     return True, None
-                return False, f"marker content mismatch: {content!r}"
+                if content:
+                    last_content = content
             time.sleep(POLL_INTERVAL)
+        if last_content is not None:
+            return False, f"marker content mismatch: {last_content!r}"
         return False, f"marker file {marker!r} not produced within {POLL_TIMEOUT:.0f}s"
 
     def teardown() -> None:

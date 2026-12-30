@@ -12,6 +12,7 @@ add_executable(snd_unit_tests
     test_coff_parser.c
     test_coff_symbols.c
     test_inject_chains.c
+    test_spoof.c
 )
 
 target_link_libraries(snd_unit_tests PRIVATE sindri::engine)
@@ -36,6 +37,7 @@ set(SND_UNIT_GROUPS
     "coff parser"
     "coff symbols"
     "inject chains"
+    spoof
 )
 foreach(group IN LISTS SND_UNIT_GROUPS)
     string(REPLACE " " "_" group_id "${group}")

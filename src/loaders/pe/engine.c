@@ -55,7 +55,16 @@ static snd_status_t copy_sections(const snd_ldr_pe_ctx_t *ctx) {
         size_to_copy     = SND_MIN(size_to_copy, loaded_size);
         BYTE *target_mem = SND_PTR_ADD(ctx->target.local_base, target_offset);
 
-        if (size_to_copy > 0) {
+        if (curr_section->PointerToRawData == 0) {
+            if (curr_section->SizeOfRawData > 0 &&
+                (curr_section->Characteristics & SND_IMAGE_SCN_CNT_UNINITIALIZED_DATA) == 0) {
+                char name[SND_PE_MAX_SECTION_NAME_LEN];
+                snd_pe_section_name(pe, curr_section, name, sizeof(name));
+                return SND_ERR_CTX(SND_STATUS_SECTION_SIZE_INVALID,
+                                   "Section %s has non-zero SizeOfRawData with zero PointerToRawData.", name);
+            }
+            size_to_copy = 0;
+        } else if (size_to_copy > 0) {
             SIZE_T source_offset = (SIZE_T)curr_section->PointerToRawData;
 
             if (source_offset >= file_size) {
@@ -311,7 +320,10 @@ snd_status_t snd_ldr_pe_for_each_protection_region(const snd_pe_parser_t *pe, SI
 
             if (p == total_pages || current_protect != run_protect) {
                 SIZE_T run_offset = run_start_page * SND_PAGE_SIZE;
-                SIZE_T run_length = SND_MIN((p - run_start_page) * SND_PAGE_SIZE, virtual_size - run_offset);
+                SIZE_T remaining  = virtual_size - run_offset;
+                SIZE_T page_span  = p - run_start_page;
+                SIZE_T run_length = (page_span > (remaining / SND_PAGE_SIZE)) ? remaining
+                                                                              : (page_span * SND_PAGE_SIZE);
 
                 SND_TRY(cb(run_offset, run_length, run_protect, user_ctx));
 
@@ -356,12 +368,14 @@ void snd_ldr_pe_free_mapped_image(snd_ldr_pe_ctx_t *ctx) {
         ctx->target.execution_base = NULL;
         ctx->target.local_base     = NULL;
         ctx->target.allocated_size = 0;
+        ctx->target.delta_offset   = 0;
         ctx->target.entry_point    = NULL;
 
-        if (ctx->raw_source != NULL && ctx->raw_source->data != NULL) {
-            ctx->stage = SND_SUCCEEDED(snd_pe_parse(ctx->raw_source, FALSE, &ctx->pe)) ? SND_STAGE_PARSED
-                                                                                       : SND_STAGE_UNINITIALIZED;
+        if (ctx->raw_source != NULL && ctx->raw_source->data != NULL &&
+            SND_SUCCEEDED(snd_pe_parse(ctx->raw_source, FALSE, &ctx->pe))) {
+            ctx->stage = SND_STAGE_PARSED;
         } else {
+            snd_memzero(&ctx->pe, sizeof(ctx->pe));
             ctx->stage = SND_STAGE_UNINITIALIZED;
         }
     }
@@ -391,7 +405,7 @@ void snd_ldr_pe_execute_tls_callbacks(snd_ldr_pe_ctx_t *ctx, DWORD reason) {
     SIZE_T    slot_size = parser->is_64bit ? sizeof(ULONGLONG) : sizeof(DWORD);
     ULONGLONG base_va   = (ULONGLONG)(ULONG_PTR)ctx->target.execution_base;
 
-    while (slot_ptr + slot_size <= local_end) {
+    while (slot_ptr <= local_end && (SIZE_T)(local_end - slot_ptr) >= slot_size) {
         ULONGLONG raw_cb_va = parser->is_64bit ? *(ULONGLONG *)slot_ptr : (ULONGLONG)(*(DWORD *)slot_ptr);
         if (raw_cb_va == 0) {
             break;

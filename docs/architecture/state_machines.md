@@ -120,6 +120,7 @@ Optional post-load export calls in PoCs use `snd_ldr_pe_get_proc_address` + `snd
 | `SND_INJ_STAGE_MEMORY_ALLOCATED` | `snd_inj_alloc_remote` / `snd_inj_alloc_remote_size` | `remote_base` allocated |
 | `SND_INJ_STAGE_PAYLOAD_WRITTEN` | `snd_inj_write_payload` | Bytes copied to target |
 | `SND_INJ_STAGE_PROTECTIONS_SET` | `snd_inj_set_protections` / `snd_inj_set_protections_with_plan` | Flat `PAGE_EXECUTE_READ` for shellcode; per-section protections for PE/COFF |
+| `SND_INJ_STAGE_APC_QUEUED` | `snd_inj_apc_execute` | APC queued to target thread; resume is pending |
 | `SND_INJ_STAGE_CONTEXT_APPLIED` | `snd_inj_hijack_execute` | Thread context changed; resume is pending |
 | `SND_INJ_STAGE_EXECUTED` | `snd_inj_classic_execute` / `snd_inj_apc_execute` / `snd_inj_hijack_execute` | Execution was handed off |
 

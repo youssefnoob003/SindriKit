@@ -37,9 +37,20 @@ static snd_status_t WINAPI nt_mapping_view(HANDLE section_handle, PVOID *out_bas
     SND_NtMapViewOfSection_t pNtMapViewOfSection = (SND_NtMapViewOfSection_t)func_addr;
     SND_LARGE_INTEGER        section_offset      = {0};
     NTSTATUS nt_status = pNtMapViewOfSection(section_handle, SND_CURRENT_PROCESS, out_base, 0, 0, &section_offset,
-                                             out_size, 1, 0, SND_PAGE_READONLY);
+                                             out_size, 2 /* ViewUnmap */, 0, SND_PAGE_READONLY);
 
     return SND_NT_SUCCESS(nt_status) ? SND_OK : SND_ERR_NT(SND_STATUS_MAPPING_VIEW_FAILED, nt_status);
+}
+
+static snd_status_t WINAPI nt_mapping_unmap(PVOID base_address) {
+    SND_CHECK_NULL(base_address);
+
+    FARPROC func_addr = NULL;
+    SND_TRY(snd_ntdll_get_active_export(SND_HASH_NTUNMAPVIEWOFSECTION, &func_addr));
+
+    SND_NtUnmapViewOfSection_t pNtUnmapViewOfSection = (SND_NtUnmapViewOfSection_t)func_addr;
+    NTSTATUS                   nt_status             = pNtUnmapViewOfSection(SND_CURRENT_PROCESS, base_address);
+    return SND_NT_SUCCESS(nt_status) ? SND_OK : SND_ERR_NT(SND_STATUS_FREE_FAILED, nt_status);
 }
 
 static snd_status_t WINAPI nt_mapping_close(HANDLE handle) {
@@ -55,4 +66,5 @@ static snd_status_t WINAPI nt_mapping_close(HANDLE handle) {
     return SND_NT_SUCCESS(nt_status) ? SND_OK : SND_ERR_NT(SND_STATUS_MAPPING_HANDLE_CLOSE_FAILED, nt_status);
 }
 
-const snd_mapping_api_t snd_map_nt = {.open = nt_mapping_open, .view = nt_mapping_view, .close = nt_mapping_close};
+const snd_mapping_api_t snd_map_nt = {
+    .open = nt_mapping_open, .view = nt_mapping_view, .unmap = nt_mapping_unmap, .close = nt_mapping_close};

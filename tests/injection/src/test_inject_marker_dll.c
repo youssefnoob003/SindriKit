@@ -46,7 +46,7 @@ static BOOL snd_write_marker(void) {
         exe[dir_len + i] = name[i];
     }
 
-    h = CreateFileA(exe, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    h = CreateFileA(exe, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (h == INVALID_HANDLE_VALUE) {
         return FALSE;
     }

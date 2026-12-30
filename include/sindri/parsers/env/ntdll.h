@@ -33,10 +33,29 @@ typedef struct {
 snd_status_t snd_ntdll_set_clean(PVOID clean_base);
 
 /**
+ * @brief Clears any configured clean NTDLL parser state and increments generation.
+ */
+void snd_ntdll_clear_clean(void);
+
+/**
  * @brief Returns a monotonically increasing generation counter incremented on each
- *        successful `snd_ntdll_set_clean` update (`0` before first configuration).
+ *        successful `snd_ntdll_set_clean` or `snd_ntdll_clear_clean` update (`0` initially).
  */
 ULONG snd_ntdll_get_clean_generation(void);
+
+/**
+ * @brief Atomically snapshots the clean NTDLL PE parser and its generation by value.
+ *
+ * Prefer this over `snd_ntdll_get_clean_parser` when concurrent updates to clean NTDLL
+ * may occur, preventing torn reads across `snd_ntdll_set_clean`.
+ *
+ * @param out_parser Receives a value copy of the clean NTDLL parser context.
+ * @param out_generation Optional pointer to receive the matching generation counter.
+ * @retval SND_OK On success.
+ * @retval SND_STATUS_NULL_POINTER If @p out_parser is NULL.
+ * @retval SND_STATUS_NTDLL_CLEAN_NOT_INITIALIZED If clean NTDLL is not initialized.
+ */
+snd_status_t snd_ntdll_snapshot_clean(snd_pe_parser_t *out_parser, ULONG *out_generation);
 
 /**
  * @brief Retrieves the pre-parsed PE parser context for the active executable PEB NTDLL.

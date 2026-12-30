@@ -28,6 +28,12 @@ typedef NTSTATUS(NTAPI *SND_NtMapViewOfSection_t)(HANDLE SectionHandle, HANDLE P
                                                   PSND_LARGE_INTEGER SectionOffset, PSIZE_T ViewSize,
                                                   DWORD InheritDisposition, ULONG AllocationType, ULONG Win32Protect);
 
+typedef NTSTATUS(NTAPI *SND_NtUnmapViewOfSection_t)(HANDLE ProcessHandle, PVOID BaseAddress);
+
+typedef NTSTATUS(NTAPI *SND_NtQueryInformationProcess_t)(HANDLE ProcessHandle, ULONG ProcessInformationClass,
+                                                         PVOID ProcessInformation, ULONG ProcessInformationLength,
+                                                         PULONG ReturnLength);
+
 /*
  * @brief Type definition for NtClose function.
  */

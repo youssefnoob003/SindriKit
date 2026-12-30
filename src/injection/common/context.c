@@ -14,6 +14,8 @@ const char *snd_inj_stage_to_string(snd_inj_stage_t stage) {
         return "PAYLOAD_WRITTEN";
     case SND_INJ_STAGE_PROTECTIONS_SET:
         return "PROTECTIONS_SET";
+    case SND_INJ_STAGE_APC_QUEUED:
+        return "APC_QUEUED";
     case SND_INJ_STAGE_CONTEXT_APPLIED:
         return "CONTEXT_APPLIED";
     case SND_INJ_STAGE_EXECUTED:

@@ -42,6 +42,25 @@ static unsigned long long poc_parse_unsigned(const char *value, char **end, int 
             break;
         if (digit >= (unsigned int)base)
             break;
+        if (result > (0xFFFFFFFFFFFFFFFFULL - digit) / (unsigned int)base) {
+            result = 0xFFFFFFFFFFFFFFFFULL;
+            while (*cursor) {
+                unsigned int d;
+                if (*cursor >= '0' && *cursor <= '9')
+                    d = (unsigned int)(*cursor - '0');
+                else if (*cursor >= 'a' && *cursor <= 'f')
+                    d = (unsigned int)(*cursor - 'a') + 10;
+                else if (*cursor >= 'A' && *cursor <= 'F')
+                    d = (unsigned int)(*cursor - 'A') + 10;
+                else
+                    break;
+                if (d >= (unsigned int)base)
+                    break;
+                cursor++;
+            }
+            digits++;
+            break;
+        }
         result = result * (unsigned int)base + digit;
         cursor++;
         digits++;

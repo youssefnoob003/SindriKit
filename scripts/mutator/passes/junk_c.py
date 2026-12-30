@@ -3,6 +3,9 @@ import random
 import re
 
 _CONTROL_FLOW_RE = re.compile(r'\b(return|break|continue|goto)\b')
+_BRACELESS_CTRL_RE = re.compile(r'^(if|else|for|while)\b')
+_DATA_BLOCK_RE = re.compile(r'(\b(?:struct|enum|typedef|union)\b|=\s*\{)')
+_ELSE_START_RE = re.compile(r'^else\b')
 _SWITCH_RE = re.compile(r'\bswitch\s*\(')
 _CASE_LABEL_RE = re.compile(r'^(case\b|default\s*:)')
 
@@ -228,7 +231,7 @@ def mutate_c_file(filepath):
                 if _SWITCH_RE.search(current_statement) or _SWITCH_RE.search(context):
                     block_stack.append('SWITCH')
                     switch_seen_label.append(False)
-                elif any(k in context for k in ('struct', 'enum', 'typedef', 'union', '=')):
+                elif _DATA_BLOCK_RE.search(context):
                     block_stack.append('DATA')
                 else:
                     block_stack.append('CODE')
@@ -251,11 +254,21 @@ def mutate_c_file(filepath):
             safe_switch = (top_kind == 'SWITCH' and switch_seen_label and switch_seen_label[-1])
             in_safe_code = (top_kind == 'CODE' or safe_switch)
 
+            next_code = ""
+            peek_block_comment = in_block_comment
+            for next_line in lines[i + 1:]:
+                next_clean, peek_block_comment = _strip_comments_and_literals(next_line, peek_block_comment)
+                if next_clean:
+                    next_code = next_clean
+                    break
+
             if (
                 in_safe_code
                 and pp_cond_depth == 0
                 and not in_block_comment
                 and not _CONTROL_FLOW_RE.search(current_statement)
+                and not _BRACELESS_CTRL_RE.match(current_statement.strip())
+                and not _ELSE_START_RE.match(next_code)
                 and random.random() < 0.05
             ):
                 indent = line[:len(line) - len(line.lstrip())]
