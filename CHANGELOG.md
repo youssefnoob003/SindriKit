@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.6.1] - 2026-12-31
+
+Patch release fixing CRT-less `memmove` compilation on newer MSVC toolsets.
+
+### Fixed
+- **CRT-Less `memmove` Intrinsic Guard:** Added a forward declaration and `#pragma function(memmove)` (with `C4163` suppressed for older MSVC toolsets) in `src/common/crt_manifest.c`, resolving `C2169: 'memmove': intrinsic function, cannot be defined` on MSVC 18 / VS 2026 CRT-less builds.
+
+---
+
 ## [2.6.0] - 2026-12-30
 
 Twelfth minor release. Introduces full x64 `.pdata`-verified synthetic call-stack spoofing for indirect syscalls alongside a repository-wide hardening pass across parsers, PE/COFF loaders, OS primitives, injection state machines, mutator passes, CI, and tests.

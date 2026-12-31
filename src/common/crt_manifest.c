@@ -27,10 +27,15 @@
  * optimizing our byte-loops back into standard CRT calls.
  */
 #ifdef _MSC_VER
-int memcmp(const void *lhs, const void *rhs, size_t count);
+int   memcmp(const void *lhs, const void *rhs, size_t count);
+void *memmove(void *dest, const void *src, size_t count);
+#pragma warning(push)
+#pragma warning(disable : 4163)
 #pragma function(memcpy)
 #pragma function(memset)
+#pragma function(memmove)
 #pragma function(memcmp)
+#pragma warning(pop)
 #endif
 
 /**
