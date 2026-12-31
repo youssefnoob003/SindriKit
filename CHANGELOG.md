@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.6.2] - 2026-12-31
+
+Patch release fixing 32-bit x86 CRT-less PoC linking.
+
+### Fixed
+- **x86 CRT-Less 64-bit Arithmetic:** Replaced 64-bit `*` and `/` in `poc_parse_unsigned` (`pocs/src/runtime.c`) with an add/sub/compare overflow-checked multiply-add helper (`poc_u64_mul_add_checked`), eliminating unresolved `__allmul` and `__aulldiv` CRT helper references on Win32 `/NODEFAULTLIB` builds.
+
+---
+
 ## [2.6.1] - 2026-12-31
 
 Patch release fixing CRT-less `memmove` compilation on newer MSVC toolsets.

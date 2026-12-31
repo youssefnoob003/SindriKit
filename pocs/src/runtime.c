@@ -10,6 +10,36 @@ size_t poc_strlen(const char *value) {
     return snd_strnlen(value, (size_t)-1);
 }
 
+static int poc_u64_mul_add_checked(unsigned long long a, unsigned int b, unsigned int addend,
+                                   unsigned long long *out) {
+    const unsigned long long max_u64 = 0xFFFFFFFFFFFFFFFFULL;
+    unsigned long long       acc     = 0;
+    unsigned long long       term    = a;
+    unsigned int             m       = b;
+
+    while (m > 0) {
+        if (m & 1u) {
+            if (acc > max_u64 - term) {
+                return 0;
+            }
+            acc += term;
+        }
+        m >>= 1;
+        if (m > 0) {
+            if (term > max_u64 - term) {
+                return 0;
+            }
+            term += term;
+        }
+    }
+
+    if (acc > max_u64 - (unsigned long long)addend) {
+        return 0;
+    }
+    *out = acc + (unsigned long long)addend;
+    return 1;
+}
+
 static unsigned long long poc_parse_unsigned(const char *value, char **end, int base) {
     if (!value) {
         if (end)
@@ -42,7 +72,8 @@ static unsigned long long poc_parse_unsigned(const char *value, char **end, int 
             break;
         if (digit >= (unsigned int)base)
             break;
-        if (result > (0xFFFFFFFFFFFFFFFFULL - digit) / (unsigned int)base) {
+        unsigned long long next = 0;
+        if (!poc_u64_mul_add_checked(result, (unsigned int)base, digit, &next)) {
             result = 0xFFFFFFFFFFFFFFFFULL;
             while (*cursor) {
                 unsigned int d;
@@ -61,7 +92,7 @@ static unsigned long long poc_parse_unsigned(const char *value, char **end, int 
             digits++;
             break;
         }
-        result = result * (unsigned int)base + digit;
+        result = next;
         cursor++;
         digits++;
     }
